@@ -332,6 +332,7 @@ const simpleDemonstration = require("./mazeAlgorithms/simpleDemonstration");
 const bidirectional = require("./pathfindingAlgorithms/bidirectional");
 const getDistance = require("./getDistance");
 const rEngine = require("./rEngine");
+const runStats = require("./runStats");
 
 function Board(height, width) {
   this.height = height;
@@ -471,6 +472,7 @@ Board.prototype.getNode = function(id) {
 };
 
 Board.prototype.changeSpecialNode = function(currentNode) {
+  runStats.invalidate();
   let element = document.getElementById(currentNode.id), previousElement;
   if (this.previouslySwitchedNode) previousElement = document.getElementById(this.previouslySwitchedNode.id);
   if (currentNode.status !== "target" && currentNode.status !== "start" && currentNode.status !== "object") {
@@ -500,6 +502,7 @@ Board.prototype.changeSpecialNode = function(currentNode) {
 };
 
 Board.prototype.changeNormalNode = function(currentNode) {
+  runStats.invalidate();
   let element = document.getElementById(currentNode.id);
   let relevantStatuses = ["start", "target", "object"];
   let unweightedAlgorithms = ["dfs", "bfs"]
@@ -725,6 +728,7 @@ Board.prototype.drawShortestPathTimeout = function(targetNodeId, startNodeId, ty
 };
 
 Board.prototype.createMazeOne = function(type) {
+  runStats.invalidate();
   Object.keys(this.nodes).forEach(node => {
     let random = Math.random();
     let currentHTMLNode = document.getElementById(node);
@@ -765,6 +769,7 @@ Board.prototype.clearPath = function(clickedButton) {
     } else {
       this.clearPath("clickedButton");
       this.toggleButtons();
+      const startedAt = performance.now();
       let weightedAlgorithms = ["dijkstra", "CLA", "greedy"];
       let unweightedAlgorithms = ["dfs", "bfs"];
       let success;
@@ -807,6 +812,8 @@ Board.prototype.clearPath = function(clickedButton) {
         }
         this.algoDone = true;
       }
+      const elapsed = performance.now() - startedAt;
+      if (!this.numberOfObjects) runStats.record(this, success, elapsed, this.nodesToAnimate);
     }
   }
 
@@ -837,6 +844,7 @@ Board.prototype.clearPath = function(clickedButton) {
 };
 
 Board.prototype.clearWalls = function() {
+  runStats.invalidate();
   this.clearPath("clickedButton");
   Object.keys(this.nodes).forEach(id => {
     let currentNode = this.nodes[id];
@@ -850,6 +858,7 @@ Board.prototype.clearWalls = function() {
 }
 
 Board.prototype.clearWeights = function() {
+  let changed = false;
   Object.keys(this.nodes).forEach(id => {
     let currentNode = this.nodes[id];
     let currentHTMLNode = document.getElementById(id);
@@ -857,8 +866,10 @@ Board.prototype.clearWeights = function() {
       currentNode.status = "unvisited";
       currentNode.weight = 0;
       currentHTMLNode.className = "unvisited";
+      changed = true;
     }
   });
+  if (changed) runStats.invalidate();
 }
 
 Board.prototype.clearNodeStatuses = function() {
@@ -878,13 +889,20 @@ Board.prototype.clearNodeStatuses = function() {
 };
 
 Board.prototype.instantAlgorithm = function() {
+  const startedAt = performance.now();
+  const recordAndLaunch = (success, ...args) => {
+    if (!this.numberOfObjects) {
+      runStats.record(this, success, performance.now() - startedAt, this.nodesToAnimate);
+    }
+    launchInstantAnimations(this, success, ...args);
+  };
   let weightedAlgorithms = ["dijkstra", "CLA", "greedy"];
   let unweightedAlgorithms = ["dfs", "bfs"];
   let success;
   if (this.currentAlgorithm === "bidirectional") {
     if (!this.numberOfObjects) {
       success = bidirectional(this.nodes, this.start, this.target, this.nodesToAnimate, this.boardArray, this.currentAlgorithm, this.currentHeuristic, this);
-      launchInstantAnimations(this, success, "weighted");
+      recordAndLaunch(success, "weighted");
     } else {
       this.isObject = true;
     }
@@ -892,32 +910,32 @@ Board.prototype.instantAlgorithm = function() {
   } else if (this.currentAlgorithm === "astar") {
     if (!this.numberOfObjects) {
       success = weightedSearchAlgorithm(this.nodes, this.start, this.target, this.nodesToAnimate, this.boardArray, this.currentAlgorithm, this.currentHeuristic);
-      launchInstantAnimations(this, success, "weighted");
+      recordAndLaunch(success, "weighted");
     } else {
       this.isObject = true;
       success = weightedSearchAlgorithm(this.nodes, this.start, this.object, this.objectNodesToAnimate, this.boardArray, this.currentAlgorithm, this.currentHeuristic);
-      launchInstantAnimations(this, success, "weighted", "object", this.currentAlgorithm);
+      recordAndLaunch(success, "weighted", "object", this.currentAlgorithm);
     }
     this.algoDone = true;
   }
   if (weightedAlgorithms.includes(this.currentAlgorithm)) {
     if (!this.numberOfObjects) {
       success = weightedSearchAlgorithm(this.nodes, this.start, this.target, this.nodesToAnimate, this.boardArray, this.currentAlgorithm, this.currentHeuristic);
-      launchInstantAnimations(this, success, "weighted");
+      recordAndLaunch(success, "weighted");
     } else {
       this.isObject = true;
       success = weightedSearchAlgorithm(this.nodes, this.start, this.object, this.objectNodesToAnimate, this.boardArray, this.currentAlgorithm, this.currentHeuristic);
-      launchInstantAnimations(this, success, "weighted", "object", this.currentAlgorithm, this.currentHeuristic);
+      recordAndLaunch(success, "weighted", "object", this.currentAlgorithm, this.currentHeuristic);
     }
     this.algoDone = true;
   } else if (unweightedAlgorithms.includes(this.currentAlgorithm)) {
     if (!this.numberOfObjects) {
       success = unweightedSearchAlgorithm(this.nodes, this.start, this.target, this.nodesToAnimate, this.boardArray, this.currentAlgorithm);
-      launchInstantAnimations(this, success, "unweighted");
+      recordAndLaunch(success, "unweighted");
     } else {
       this.isObject = true;
       success = unweightedSearchAlgorithm(this.nodes, this.start, this.object, this.objectNodesToAnimate, this.boardArray, this.currentAlgorithm);
-      launchInstantAnimations(this, success, "unweighted", "object", this.currentAlgorithm);
+      recordAndLaunch(success, "unweighted", "object", this.currentAlgorithm);
     }
     this.algoDone = true;
   }
@@ -1026,6 +1044,7 @@ Board.prototype.toggleButtons = function() {
       } else {
         this.clearPath("clickedButton");
         this.toggleButtons();
+        const startedAt = performance.now();
         let weightedAlgorithms = ["dijkstra", "CLA", "CLA", "greedy"];
         let unweightedAlgorithms = ["dfs", "bfs"];
         let success;
@@ -1070,6 +1089,8 @@ Board.prototype.toggleButtons = function() {
           }
           this.algoDone = true;
         }
+        const elapsed = performance.now() - startedAt;
+        if (!this.numberOfObjects) runStats.record(this, success, elapsed, this.nodesToAnimate);
       }
     }
 
@@ -1182,12 +1203,13 @@ Board.prototype.toggleButtons = function() {
     }
 
     document.getElementById("startButtonClearBoard").onclick = () => {
+      runStats.invalidate();
       document.getElementById("startButtonAddObject").innerHTML = '<a href="#">Add Bomb</a></li>';
 
 
 
       let navbarHeight = document.getElementById("navbarDiv").clientHeight;
-      let textHeight = document.getElementById("mainText").clientHeight + document.getElementById("algorithmDescriptor").clientHeight;
+      let textHeight = document.getElementById("mainText").clientHeight + document.getElementById("statusBar").clientHeight;
       let height = Math.floor((document.documentElement.clientHeight - navbarHeight - textHeight) / 28);
       let width = Math.floor(document.documentElement.clientWidth / 25);
       let start = Math.floor(height / 2).toString() + "-" + Math.floor(width / 4).toString();
@@ -1264,6 +1286,7 @@ Board.prototype.toggleButtons = function() {
     document.getElementById("startButtonAddObject").onclick = () => {
       let innerHTML = document.getElementById("startButtonAddObject").innerHTML;
       if (this.currentAlgorithm !== "bidirectional") {
+        runStats.invalidate();
         if (innerHTML.includes("Add")) {
           let r = Math.floor(this.height / 2);
           let c = Math.floor(2 * this.width / 4);
@@ -1371,7 +1394,7 @@ Board.prototype.toggleButtons = function() {
 }
 
 let navbarHeight = $("#navbarDiv").height();
-let textHeight = $("#mainText").height() + $("#algorithmDescriptor").height();
+let textHeight = $("#mainText").height() + $("#statusBar").height();
 let height = Math.floor(($(document).height() - navbarHeight - textHeight) / 28);
 let width = Math.floor($(document).width() / 25);
 let newBoard = new Board(height, width)
@@ -1385,7 +1408,7 @@ window.onkeyup = (e) => {
   newBoard.keyDown = false;
 }
 
-},{"./animations/launchAnimations":1,"./animations/launchInstantAnimations":2,"./animations/mazeGenerationAnimations":3,"./getDistance":5,"./mazeAlgorithms/otherMaze":6,"./mazeAlgorithms/otherOtherMaze":7,"./mazeAlgorithms/recursiveDivisionMaze":8,"./mazeAlgorithms/simpleDemonstration":9,"./mazeAlgorithms/stairDemonstration":10,"./mazeAlgorithms/weightsDemonstration":11,"./node":12,"./pathfindingAlgorithms/astar":13,"./pathfindingAlgorithms/bidirectional":14,"./pathfindingAlgorithms/unweightedSearchAlgorithm":15,"./pathfindingAlgorithms/weightedSearchAlgorithm":16,"./rEngine":17}],5:[function(require,module,exports){
+},{"./animations/launchAnimations":1,"./animations/launchInstantAnimations":2,"./animations/mazeGenerationAnimations":3,"./getDistance":5,"./mazeAlgorithms/otherMaze":6,"./mazeAlgorithms/otherOtherMaze":7,"./mazeAlgorithms/recursiveDivisionMaze":8,"./mazeAlgorithms/simpleDemonstration":9,"./mazeAlgorithms/stairDemonstration":10,"./mazeAlgorithms/weightsDemonstration":11,"./node":12,"./pathfindingAlgorithms/astar":13,"./pathfindingAlgorithms/bidirectional":14,"./pathfindingAlgorithms/unweightedSearchAlgorithm":15,"./pathfindingAlgorithms/weightedSearchAlgorithm":16,"./rEngine":17,"./runStats":18}],5:[function(require,module,exports){
 function getDistance(nodeOne, nodeTwo) {
   let currentCoordinates = nodeOne.id.split("-");
   let targetCoordinates = nodeTwo.id.split("-");
@@ -3758,5 +3781,329 @@ class REngine {
 
 const rEngine = new REngine();
 module.exports = rEngine;
+
+},{}],18:[function(require,module,exports){
+/*
+ * Run statistics for the pathfinding visualizer.
+ *
+ * Keeps the latest run per algorithm (for the current board layout) so the
+ * user can compare how different algorithms behave on the exact same board.
+ * The current run is shown inline on the right of the descriptor row; the
+ * full comparison opens in a dropdown on demand, so it never steals board
+ * space. Everything lives in memory: changing the board (walls, weights,
+ * start, target, maze, clear) throws the collected numbers away.
+ */
+
+const state = {
+  rows: {},
+  lastKey: null,
+  layout: null
+};
+
+function labelFor(board) {
+  const algorithm = board.currentAlgorithm;
+  if (algorithm === "bfs") return "Breadth-first Search";
+  if (algorithm === "dfs") return "Depth-first Search";
+  if (algorithm === "dijkstra") return "Dijkstra's Algorithm";
+  if (algorithm === "astar") return "A* Search";
+  if (algorithm === "greedy") return "Greedy Best-first Search";
+  if (algorithm === "CLA") {
+    return board.currentHeuristic === "extraPoweredManhattanDistance" ?
+      "Convergent Swarm" : "Swarm Algorithm";
+  }
+  if (algorithm === "bidirectional") return "Bidirectional Swarm";
+  return algorithm || "Algorithm";
+}
+
+function shortLabelFor(board) {
+  const algorithm = board.currentAlgorithm;
+  if (algorithm === "bfs") return "BFS";
+  if (algorithm === "dfs") return "DFS";
+  if (algorithm === "dijkstra") return "Dijkstra";
+  if (algorithm === "astar") return "A*";
+  if (algorithm === "greedy") return "Greedy";
+  if (algorithm === "CLA") {
+    return board.currentHeuristic === "extraPoweredManhattanDistance" ?
+      "Convergent Swarm" : "Swarm";
+  }
+  if (algorithm === "bidirectional") return "Bidirectional";
+  return algorithm || "Algorithm";
+}
+
+function keyFor(board) {
+  if (!board.currentAlgorithm) return null;
+  return `${board.currentAlgorithm}|${board.currentHeuristic || ""}`;
+}
+
+// A cheap fingerprint of everything that changes the result of a search.
+function layoutSignature(board) {
+  const walls = [];
+  const weights = [];
+  for (const id in board.nodes) {
+    const node = board.nodes[id];
+    if (node.status === "wall") walls.push(id);
+    else if (node.weight === 15) weights.push(id);
+  }
+  return [
+    board.start,
+    board.target,
+    board.numberOfObjects ? board.object : "-",
+    walls.join(","),
+    weights.join(",")
+  ].join("|");
+}
+
+function countVisited(nodesToAnimate) {
+  const seen = new Set();
+  if (nodesToAnimate) {
+    for (let i = 0; i < nodesToAnimate.length; i++) {
+      const node = nodesToAnimate[i];
+      if (node && node.id) seen.add(node.id);
+    }
+  }
+  return seen.size;
+}
+
+// Number of grid steps along the path that was found (start excluded).
+function pathLength(board, success) {
+  if (!success) return null;
+  const nodes = board.nodes;
+
+  if (board.currentAlgorithm === "bidirectional") {
+    let middle = board.middleNode;
+    if (middle === undefined || middle === null) return null;
+    let steps = 0;
+    let id = middle;
+
+    while (id !== board.start) {
+      const node = nodes[id];
+      if (!node || !node.previousNode) return null;
+      id = node.previousNode;
+      steps++;
+    }
+
+    id = middle;
+    while (id !== board.target) {
+      const node = nodes[id];
+      if (!node || !node.otherpreviousNode) return null;
+      id = node.otherpreviousNode;
+      steps++;
+    }
+
+    return steps;
+  }
+
+  let steps = 0;
+  let id = board.target;
+  while (id !== board.start) {
+    const node = nodes[id];
+    if (!node || !node.previousNode) return null;
+    id = node.previousNode;
+    steps++;
+  }
+  return steps;
+}
+
+// True weighted path cost (node weights + turn costs). Only algorithms that
+// track a real cost expose it; greedy/CLA store heuristic-contaminated values
+// and BFS/DFS have no weighted cost at all, so they show a dash instead.
+function pathCost(board, success) {
+  if (!success) return null;
+  const algorithm = board.currentAlgorithm;
+  if (algorithm !== "dijkstra" && algorithm !== "astar" && algorithm !== "bidirectional") {
+    return null;
+  }
+
+  if (algorithm === "bidirectional") {
+    const middle = board.middleNode;
+    if (middle === undefined || middle === null) return null;
+    const node = board.nodes[middle];
+    if (!node) return null;
+    const total = node.distance + node.otherdistance;
+    return Number.isFinite(total) ? total : null;
+  }
+
+  const target = board.nodes[board.target];
+  if (!target || !Number.isFinite(target.distance)) return null;
+  return target.distance;
+}
+
+function formatNumber(value) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "&mdash;";
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function formatTime(ms) {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return "&mdash;";
+  if (ms >= 100) return `${ms.toFixed(0)} ms`;
+  if (ms >= 10) return `${ms.toFixed(1)} ms`;
+  return `${ms.toFixed(2)} ms`;
+}
+
+function metric(label, value) {
+  return `<span class="runStats-metric">${label} <b>${value}</b></span>`;
+}
+
+function renderSummary() {
+  const current = document.getElementById("runStatsCurrent");
+  const toggle = document.getElementById("runStatsToggle");
+  if (!current || !toggle) return;
+
+  const row = state.lastKey ? state.rows[state.lastKey] : null;
+  if (!row) {
+    current.textContent = "No runs yet";
+    toggle.classList.add("is-empty");
+    toggle.classList.remove("is-failed");
+    return;
+  }
+
+  toggle.classList.remove("is-empty");
+  toggle.classList.toggle("is-failed", !row.success);
+
+  const parts = [
+    `<span class="runStats-name">${row.shortLabel}</span>`,
+    metric("Nodes", row.nodes),
+    metric("Path", row.path === null ? "&mdash;" : row.path),
+    metric("Cost", formatNumber(row.cost)),
+    metric("Time", formatTime(row.time))
+  ];
+  current.innerHTML = parts.join('<span class="runStats-sep">&middot;</span>');
+}
+
+function renderMenu() {
+  const body = document.getElementById("runStatsBody");
+  if (!body) return;
+
+  const rows = Object.keys(state.rows).map(key => state.rows[key]);
+  if (!rows.length) {
+    body.innerHTML = '<div class="runStats-empty">Run an algorithm to compare its stats.</div>';
+    return;
+  }
+
+  rows.sort((a, b) => {
+    if (a.success !== b.success) return a.success ? -1 : 1;
+    if (a.nodes !== b.nodes) return a.nodes - b.nodes;
+    return a.label.localeCompare(b.label);
+  });
+
+  const successful = rows.filter(row => row.success);
+  const bestNodes = successful.length ?
+    Math.min(...successful.map(row => row.nodes)) : null;
+
+  let html = '<table class="runStats-table"><thead><tr>' +
+    '<th>Algorithm</th>' +
+    '<th title="Unique nodes visited">Nodes</th>' +
+    '<th title="Steps along the path that was found">Path</th>' +
+    '<th title="Weighted path cost (weights + turns), shown when the algorithm tracks one">Cost</th>' +
+    '<th title="Algorithm execution time, animation excluded">Time</th>' +
+    '</tr></thead><tbody>';
+
+  rows.forEach(row => {
+    const classes = [];
+    if (row.key === state.lastKey) classes.push("is-current");
+    if (row.success && row.nodes === bestNodes) classes.push("is-best");
+    if (!row.success) classes.push("is-failed");
+    const runs = row.runs > 1 ? `<span class="runStats-runs">&times;${row.runs}</span>` : "";
+    html += `<tr class="${classes.join(" ")}">` +
+      `<td class="runStats-algo" title="${row.label}">${row.label}${runs}</td>` +
+      `<td>${row.nodes}</td>` +
+      `<td>${row.path === null ? "&mdash;" : row.path}</td>` +
+      `<td>${formatNumber(row.cost)}</td>` +
+      `<td>${formatTime(row.time)}</td>` +
+      `</tr>`;
+  });
+
+  html += '</tbody></table>';
+  body.innerHTML = html;
+}
+
+function render() {
+  renderSummary();
+  renderMenu();
+}
+
+function isOpen() {
+  const menu = document.getElementById("runStatsMenu");
+  return Boolean(menu && !menu.hidden);
+}
+
+function setOpen(open) {
+  const menu = document.getElementById("runStatsMenu");
+  const toggle = document.getElementById("runStatsToggle");
+  if (menu) menu.hidden = !open;
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    toggle.title = open ? "Hide run comparison" : "Show run comparison";
+  }
+  if (open) renderMenu();
+}
+
+function reset() {
+  state.rows = {};
+  state.lastKey = null;
+  state.layout = null;
+  setOpen(false);
+  render();
+}
+
+function invalidate() {
+  if (!Object.keys(state.rows).length && state.layout === null) return;
+  reset();
+}
+
+function record(board, success, elapsedMs, nodesToAnimate) {
+  const key = keyFor(board);
+  if (!key) return;
+
+  const layout = layoutSignature(board);
+  if (state.layout !== layout) {
+    state.rows = {};
+    state.layout = layout;
+  }
+
+  const previous = state.rows[key];
+  state.rows[key] = {
+    key: key,
+    label: labelFor(board),
+    shortLabel: shortLabelFor(board),
+    success: Boolean(success),
+    nodes: countVisited(nodesToAnimate),
+    path: pathLength(board, success),
+    cost: pathCost(board, success),
+    time: elapsedMs,
+    runs: previous ? previous.runs + 1 : 1
+  };
+  state.lastKey = key;
+  render();
+}
+
+if (typeof document !== "undefined") {
+  const toggle = document.getElementById("runStatsToggle");
+  const resetButton = document.getElementById("runStatsReset");
+
+  if (toggle) {
+    toggle.addEventListener("click", () => setOpen(!isOpen()));
+  }
+  if (resetButton) {
+    resetButton.addEventListener("click", reset);
+  }
+  document.addEventListener("click", event => {
+    if (!isOpen()) return;
+    const root = document.getElementById("runStats");
+    if (root && !root.contains(event.target)) setOpen(false);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") setOpen(false);
+  });
+
+  render();
+}
+
+module.exports = {
+  record: record,
+  invalidate: invalidate,
+  reset: reset,
+  render: render
+};
 
 },{}]},{},[4]);

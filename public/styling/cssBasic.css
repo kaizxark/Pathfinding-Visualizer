@@ -287,10 +287,298 @@
   text-decoration: line-through;
 }
 
+#statusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  box-sizing: border-box;
+  min-height: 60px;
+  padding: 8px 10px 8px 10px;
+}
+
 #algorithmDescriptor {
-  text-align: center;
+  text-align: left;
   color: #34495e;
-  padding: 15px 25px 15px 25px;
+  padding: 8px 0 8px 20px;
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 19px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+#runStats {
+  position: relative;
+  flex: 0 0 auto;
+  color: #34495e;
+  font-size: 18px;
+}
+
+.runStats-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: #34495e;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 19px;
+  line-height: 1.3;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.runStats-summary:hover,
+.runStats-summary[aria-expanded="true"] {
+  border-color: #dfe6e9;
+  color: #16a085;
+  background-color: #f8fdfc;
+}
+
+.runStats-summary.is-empty {
+  color: #95a5a6;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 17px;
+}
+
+.runStats-summary.is-failed {
+  border-color: #f1b7b2;
+  color: #b90f0f;
+}
+
+.runStats-current {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 19px;
+}
+
+.runStats-name {
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.runStats-metric {
+  color: #7f8c8d;
+  font-size: 18px;
+}
+
+.runStats-metric b {
+  color: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+}
+
+.runStats-summary:not(.is-empty) .runStats-metric b {
+  color: #34495e;
+}
+
+.runStats-sep {
+  color: #bdc3c7;
+  font-size: 19px;
+}
+
+.runStats-caret {
+  color: #95a5a6;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.runStats-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 1000;
+  width: 660px;
+  max-width: calc(100vw - 40px);
+  box-sizing: border-box;
+  background-color: #ffffff;
+  border: 1px solid #dfe6e9;
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(52, 73, 94, 0.18);
+  padding: 12px 14px 14px 14px;
+  color: #34495e;
+  font-size: 15px;
+}
+
+.runStats-menu[hidden] {
+  display: none;
+}
+
+.runStats-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ecf0f1;
+}
+
+.runStats-menu-title {
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.runStats-menu-note {
+  font-weight: 400;
+  color: #95a5a6;
+  font-size: 14px;
+  margin-left: 5px;
+}
+
+#runStatsReset {
+  border: 1px solid #dfe6e9;
+  background-color: #f8fbfb;
+  color: #7f8c8d;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1;
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+#runStatsReset:hover {
+  background-color: #e8f8f5;
+  border-color: #1abc9c;
+  color: #16a085;
+}
+
+.runStats-body {
+  max-height: 320px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin-top: 6px;
+  scrollbar-width: thin;
+}
+
+.runStats-empty {
+  color: #95a5a6;
+  font-style: italic;
+  padding: 12px 4px;
+  font-size: 15px;
+}
+
+.runStats-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  line-height: 1.4;
+}
+
+.runStats-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: #ffffff;
+  color: #95a5a6;
+  font-weight: 600;
+  font-size: 14px;
+  text-align: right;
+  padding: 6px 8px;
+  border-bottom: 1px solid #ecf0f1;
+  white-space: nowrap;
+}
+
+.runStats-table td {
+  text-align: right;
+  padding: 6px 8px;
+  border-bottom: 1px solid #f4f7f8;
+  white-space: nowrap;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.runStats-table th:first-child,
+.runStats-table td:first-child {
+  text-align: left;
+}
+
+.runStats-table th:nth-child(1) { width: 43%; }
+.runStats-table th:nth-child(2) { width: 15%; }
+.runStats-table th:nth-child(3) { width: 12%; }
+.runStats-table th:nth-child(4) { width: 14%; }
+.runStats-table th:nth-child(5) { width: 16%; }
+
+.runStats-table tr.is-current td {
+  background-color: #e8f8f5;
+  color: #16a085;
+  font-weight: 600;
+}
+
+.runStats-table tr.is-current td:first-child {
+  box-shadow: inset 3px 0 0 #1abc9c;
+}
+
+.runStats-table tr.is-best td:first-child::after {
+  content: "\2605";
+  color: #f1c40f;
+  font-size: 11px;
+  margin-left: 4px;
+}
+
+.runStats-table tr.is-failed td {
+  color: #b90f0f;
+}
+
+.runStats-table tr.is-failed.is-current td {
+  background-color: #fdecea;
+}
+
+.runStats-algo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.runStats-runs {
+  color: #95a5a6;
+  font-size: 12px;
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+.runStats-table tr.is-current .runStats-runs {
+  color: #16a085;
+}
+
+@media (max-width: 900px) {
+  #statusBar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  #algorithmDescriptor {
+    padding: 6px 10px;
+    font-size: 18px;
+  }
+
+  #runStats {
+    align-self: stretch;
+    margin: 0 10px 4px 10px;
+    font-size: 18px;
+  }
+
+  .runStats-summary {
+    white-space: normal;
+    font-size: 18px;
+  }
+
+  .runStats-current {
+    flex-wrap: wrap;
+    font-size: 18px;
+  }
 }
 
 #mainText > ul li {

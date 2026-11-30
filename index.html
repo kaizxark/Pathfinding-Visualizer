@@ -78,7 +78,24 @@
             <div class="wall"></div>Wall Node</li>
         </ul>
       </div>
-      <div id="algorithmDescriptor">Pick an algorithm and visualize it!</div>
+      <div id="statusBar">
+        <div id="algorithmDescriptor">Pick an algorithm and visualize it!</div>
+        <div id="runStats" class="runStats">
+          <button id="runStatsToggle" type="button" class="runStats-summary is-empty" aria-haspopup="true" aria-expanded="false" title="Show run comparison">
+            <span id="runStatsCurrent" class="runStats-current" aria-live="polite">No runs yet</span>
+            <span class="runStats-caret" aria-hidden="true">&#9662;</span>
+          </button>
+          <div id="runStatsMenu" class="runStats-menu" hidden>
+            <div class="runStats-menu-head">
+              <span class="runStats-menu-title">Run comparison <span class="runStats-menu-note">latest per algorithm &middot; same board</span></span>
+              <button id="runStatsReset" type="button" title="Reset run stats">Reset</button>
+            </div>
+            <div id="runStatsBody" class="runStats-body">
+              <div class="runStats-empty">Run an algorithm to compare its stats.</div>
+            </div>
+          </div>
+        </div>
+      </div>
       <table id='board'/>
     </div>
   </body>
