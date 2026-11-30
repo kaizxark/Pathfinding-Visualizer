@@ -387,38 +387,8 @@ class REngine {
 
   updateStatusBadge(status, text) {
     if (typeof document === "undefined") return;
-    let badge = document.getElementById("rEngineStatusBadge");
-    if (!badge) {
-      const navHeader = document.querySelector(".navbar-header");
-      if (navHeader) {
-        badge = document.createElement("span");
-        badge.id = "rEngineStatusBadge";
-        badge.style.display = "inline-block";
-        badge.style.margin = "14px 10px 0 10px";
-        badge.style.fontSize = "12px";
-        badge.style.fontWeight = "bold";
-        badge.style.verticalAlign = "middle";
-        navHeader.appendChild(badge);
-      }
-    }
-    if (!badge) return;
-
-    if (status === "initializing") {
-      badge.className = "label label-warning";
-      badge.innerHTML = "⏳ R Engine: Initializing WebAssembly...";
-    } else if (status === "ready") {
-      badge.className = "label label-success";
-      badge.innerHTML = "⚡ R Engine: WebAssembly Active";
-    } else if (status === "running") {
-      badge.className = "label label-info";
-      badge.innerHTML = "⚙️ R Engine: Executing in R...";
-    } else if (status === "executed") {
-      badge.className = "label label-success";
-      badge.innerHTML = `⚡ R Engine: ${text || "Executed in WebAssembly"}`;
-    } else {
-      badge.className = "label label-default";
-      badge.innerHTML = "⚡ R Engine: Ready";
-    }
+    const badge = document.getElementById("rEngineStatusBadge");
+    if (badge) badge.remove();
   }
 
   async runAlgorithm(board, algorithm, heuristic, startId, targetId, nodesToAnimate) {
