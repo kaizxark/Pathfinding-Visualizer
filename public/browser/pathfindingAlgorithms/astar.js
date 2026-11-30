@@ -1,6 +1,16 @@
+const rEngine = require("../rEngine");
+
 function astar(nodes, start, target, nodesToAnimate, boardArray, name, heuristic) {
   if (!start || !target || start === target) {
     return false;
+  }
+  if (rEngine && rEngine.runLocalModel) {
+    const board = {
+      nodes: nodes,
+      height: boardArray.length,
+      width: boardArray[0].length
+    };
+    return rEngine.runLocalModel(board, "astar", heuristic, start, target, nodesToAnimate);
   }
   nodes[start].distance = 0;
   nodes[start].totalDistance = 0;

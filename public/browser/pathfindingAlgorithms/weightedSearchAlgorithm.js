@@ -1,9 +1,18 @@
 const astar = require("./astar");
+const rEngine = require("../rEngine");
 
 function weightedSearchAlgorithm(nodes, start, target, nodesToAnimate, boardArray, name, heuristic) {
   if (name === "astar") return astar(nodes, start, target, nodesToAnimate, boardArray, name)
   if (!start || !target || start === target) {
     return false;
+  }
+  if (rEngine && rEngine.runLocalModel) {
+    const board = {
+      nodes: nodes,
+      height: boardArray.length,
+      width: boardArray[0].length
+    };
+    return rEngine.runLocalModel(board, name, heuristic, start, target, nodesToAnimate);
   }
   nodes[start].distance = 0;
   nodes[start].direction = "right";

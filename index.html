@@ -94,5 +94,16 @@
   </body>
   <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.1.1/jquery.min.js"></script>
   <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
+  <script type="module">
+    try {
+      import('https://webr.r-wasm.org/v0.4.2/webr.mjs').then(mod => {
+        window.WebR = mod.WebR;
+        window.ChannelType = mod.ChannelType;
+        window.dispatchEvent(new Event('webr-module-loaded'));
+      }).catch(err => console.warn("webR module async error:", err));
+    } catch (e) {
+      console.warn("webR load:", e);
+    }
+  </script>
   <script src='public/browser/bundle.js'></script>
 </html>

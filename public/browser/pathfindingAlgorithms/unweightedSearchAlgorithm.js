@@ -1,6 +1,16 @@
+const rEngine = require("../rEngine");
+
 function unweightedSearchAlgorithm(nodes, start, target, nodesToAnimate, boardArray, name) {
   if (!start || !target || start === target) {
     return false;
+  }
+  if (rEngine && rEngine.runLocalModel) {
+    const board = {
+      nodes: nodes,
+      height: boardArray.length,
+      width: boardArray[0].length
+    };
+    return rEngine.runLocalModel(board, name, null, start, target, nodesToAnimate);
   }
   let structure = [nodes[start]];
   let exploredNodes = {start: true};

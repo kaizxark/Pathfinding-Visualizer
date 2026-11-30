@@ -1,9 +1,13 @@
 const astar = require("./astar");
+const rEngine = require("../rEngine");
 
 function bidirectional(nodes, start, target, nodesToAnimate, boardArray, name, heuristic, board) {
   if (name === "astar") return astar(nodes, start, target, nodesToAnimate, boardArray, name)
   if (!start || !target || start === target) {
     return false;
+  }
+  if (rEngine && rEngine.runLocalModel) {
+    return rEngine.runLocalModel(board, "bidirectional", heuristic, start, target, nodesToAnimate);
   }
   nodes[start].distance = 0;
   nodes[start].direction = "right";

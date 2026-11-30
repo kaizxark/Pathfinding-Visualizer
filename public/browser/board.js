@@ -13,6 +13,7 @@ const weightsDemonstration = require("./mazeAlgorithms/weightsDemonstration");
 const simpleDemonstration = require("./mazeAlgorithms/simpleDemonstration");
 const bidirectional = require("./pathfindingAlgorithms/bidirectional");
 const getDistance = require("./getDistance");
+const rEngine = require("./rEngine");
 
 function Board(height, width) {
   this.height = height;
@@ -440,7 +441,7 @@ Board.prototype.clearPath = function(clickedButton) {
     }
   }
 
-  document.getElementById("startButtonStart").onclick = () => {
+  document.getElementById("startButtonStart").onclick = async () => {
     if (!this.currentAlgorithm) {
       document.getElementById("startButtonStart").innerHTML = '<button class="btn btn-default navbar-btn" type="button">Pick an Algorithm!</button>'
     } else {
@@ -451,7 +452,7 @@ Board.prototype.clearPath = function(clickedButton) {
       let success;
       if (this.currentAlgorithm === "bidirectional") {
         if (!this.numberOfObjects) {
-          success = bidirectional(this.nodes, this.start, this.target, this.nodesToAnimate, this.boardArray, this.currentAlgorithm, this.currentHeuristic, this);
+          success = await rEngine.runAlgorithm(this, this.currentAlgorithm, this.currentHeuristic, this.start, this.target, this.nodesToAnimate);
           launchAnimations(this, success, "weighted");
         } else {
           this.isObject = true;
@@ -459,31 +460,31 @@ Board.prototype.clearPath = function(clickedButton) {
         this.algoDone = true;
       } else if (this.currentAlgorithm === "astar") {
         if (!this.numberOfObjects) {
-          success = weightedSearchAlgorithm(this.nodes, this.start, this.target, this.nodesToAnimate, this.boardArray, this.currentAlgorithm, this.currentHeuristic);
+          success = await rEngine.runAlgorithm(this, this.currentAlgorithm, this.currentHeuristic, this.start, this.target, this.nodesToAnimate);
           launchAnimations(this, success, "weighted");
         } else {
           this.isObject = true;
-          success = weightedSearchAlgorithm(this.nodes, this.start, this.object, this.objectNodesToAnimate, this.boardArray, this.currentAlgorithm, this.currentHeuristic);
+          success = await rEngine.runAlgorithm(this, this.currentAlgorithm, this.currentHeuristic, this.start, this.object, this.objectNodesToAnimate);
           launchAnimations(this, success, "weighted", "object", this.currentAlgorithm, this.currentHeuristic);
         }
         this.algoDone = true;
       } else if (weightedAlgorithms.includes(this.currentAlgorithm)) {
         if (!this.numberOfObjects) {
-          success = weightedSearchAlgorithm(this.nodes, this.start, this.target, this.nodesToAnimate, this.boardArray, this.currentAlgorithm, this.currentHeuristic);
+          success = await rEngine.runAlgorithm(this, this.currentAlgorithm, this.currentHeuristic, this.start, this.target, this.nodesToAnimate);
           launchAnimations(this, success, "weighted");
         } else {
           this.isObject = true;
-          success = weightedSearchAlgorithm(this.nodes, this.start, this.object, this.objectNodesToAnimate, this.boardArray, this.currentAlgorithm, this.currentHeuristic);
+          success = await rEngine.runAlgorithm(this, this.currentAlgorithm, this.currentHeuristic, this.start, this.object, this.objectNodesToAnimate);
           launchAnimations(this, success, "weighted", "object", this.currentAlgorithm, this.currentHeuristic);
         }
         this.algoDone = true;
       } else if (unweightedAlgorithms.includes(this.currentAlgorithm)) {
         if (!this.numberOfObjects) {
-          success = unweightedSearchAlgorithm(this.nodes, this.start, this.target, this.nodesToAnimate, this.boardArray, this.currentAlgorithm);
+          success = await rEngine.runAlgorithm(this, this.currentAlgorithm, this.currentHeuristic, this.start, this.target, this.nodesToAnimate);
           launchAnimations(this, success, "unweighted");
         } else {
           this.isObject = true;
-          success = unweightedSearchAlgorithm(this.nodes, this.start, this.object, this.objectNodesToAnimate, this.boardArray, this.currentAlgorithm);
+          success = await rEngine.runAlgorithm(this, this.currentAlgorithm, this.currentHeuristic, this.start, this.object, this.objectNodesToAnimate);
           launchAnimations(this, success, "unweighted", "object", this.currentAlgorithm);
         }
         this.algoDone = true;
