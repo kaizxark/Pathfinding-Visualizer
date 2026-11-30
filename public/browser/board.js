@@ -668,6 +668,8 @@ Board.prototype.changeStartNodeImages = function() {
   } else {
     if (this.currentAlgorithm === "greedy" || this.currentAlgorithm === "CLA") {
       document.getElementById("algorithmDescriptor").innerHTML = `${name} is <i><b>weighted</b></i> and <i><b>does not guarantee</b></i> the shortest path!`;
+    } else {
+      document.getElementById("algorithmDescriptor").innerHTML = `${name} is <i><b>weighted</b></i> and <i><b>guarantees</b></i> the shortest path!`;
     }
     document.getElementById("weightLegend").className = "";
     for (let i = 0; i < 14; i++) {

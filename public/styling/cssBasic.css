@@ -11,12 +11,13 @@
 }*/
 
 .start{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background-image:url(triangletwo-right.svg);
-  /*background-color: rgb(255, 254, 106);*/
+  background-color: #10b981;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+  border-radius: 4px;
   animation-name: specialNodes;
   animation-duration: 2.0s;
   animation-timing-function: ease-out;
@@ -28,18 +29,18 @@
 }
 
 .instantshortest-path-up{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background:url(triangletwo-up.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
 }
 
 .shortest-path-up{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background:url(triangletwo-up.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -54,18 +55,18 @@
 }
 
 .instantshortest-path-down{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background:url(triangletwo-down.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
 }
 
 .shortest-path-down{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background:url(triangletwo-down.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -80,18 +81,18 @@
 }
 
 .instantshortest-path-right{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background:url(triangletwo-right.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
 }
 
 .shortest-path-right{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background:url(triangletwo-right.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -106,18 +107,18 @@
 }
 
 .instantshortest-path-left{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background:url(triangletwo-left.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
 }
 
 .shortest-path-left{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background:url(triangletwo-left.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -132,20 +133,20 @@
 }
 
 .instantStartTransparent{
-  /*border: 1px solid rgb(175, 216, 248);*/
   opacity: 0.5;
   background-image:url(triangletwo-right.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
 }
 
 .startTransparent{
-  /*border: 1px solid rgb(175, 216, 248);*/
   opacity: 0.5;
   background-image:url(triangletwo-right.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -160,9 +161,7 @@
 }
 
 .visitedStartNodeBlue {
-  /*border: 1px solid rgb(175, 216, 248);*/
   background-image:url(triangletwo-right.svg);
-  /*background-color: rgb(255, 254, 106);*/
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -177,9 +176,7 @@
 }
 
 .visitedStartNodePurple {
-  /*border: 1px solid rgb(175, 216, 248);*/
   background-image:url(triangletwo-right.svg);
-  /*background-color: rgb(255, 254, 106);*/
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -241,44 +238,44 @@
 @keyframes visitedStartNodePurpleAnimation {
   0% {
     transform: scale(.3);
-    background-color: rgba(41, 4, 24, 0.75);
+    background-color: rgba(244, 63, 94, 0.85);
     border-radius: 100%;
   }
 
   50% {
-    background-color: rgba(97, 0, 20, 0.75);
+    background-color: rgba(236, 72, 153, 0.85);
   }
 
   75% {
     transform: scale(1.2);
-    background-color: rgba(216, 5, 141, 0.75)
+    background-color: rgba(217, 70, 239, 0.85);
   }
 
   100% {
     transform: scale(1.0);
-    background-color: rgba(178, 67, 255, 0.75);
+    background-color: rgba(168, 85, 247, 0.85);
   }
 }
 
 @keyframes visitedStartNodeBlueAnimation {
   0% {
     transform: scale(.3);
-    background-color: rgba(0, 0, 66, 0.75);
+    background-color: rgba(99, 102, 241, 0.85);
     border-radius: 100%;
   }
 
   50% {
-    background-color: rgba(17, 104, 217, 0.75);
+    background-color: rgba(139, 92, 246, 0.85);
   }
 
   75% {
     transform: scale(1.2);
-    background-color: rgba(0, 217, 159, 0.75);
+    background-color: rgba(14, 165, 233, 0.85);
   }
 
   100% {
     transform: scale(1.0);
-    background-color: rgba(0, 190, 218, 0.75);
+    background-color: rgba(6, 182, 212, 0.85);
   }
 }
 
@@ -289,24 +286,70 @@
 
 #algorithmDescriptor {
   text-align: center;
-  color: #34495e;
-  padding: 15px 25px 15px 25px;
+  color: #cbd5e1;
+  padding: 10px 25px 12px 25px;
+  font-size: 14px;
+  letter-spacing: 0.2px;
+}
+
+#algorithmDescriptor i,
+#algorithmDescriptor b {
+  color: #38bdf8;
+  font-weight: 600;
+}
+
+#mainText {
+  text-align: center;
+  margin: 10px auto 4px auto;
+}
+
+#mainText > ul {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 8px 20px;
+  margin: 0;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
 }
 
 #mainText > ul li {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   list-style: none;
-  padding: 0 28px 0 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #cbd5e1;
 }
 
 #actualStartButton {
-  /*color: red;*/
-  background-color: none;
+  background-color: #2563eb;
+  color: #ffffff !important;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  padding: 7px 18px;
+  box-shadow: 0 0 15px rgba(37, 99, 235, 0.5);
+  transition: all 0.2s ease;
+}
+
+#actualStartButton:hover {
+  background-color: #1d4ed8;
+  box-shadow: 0 0 22px rgba(37, 99, 235, 0.8);
+  transform: translateY(-1px);
 }
 
 #mainGrid{
   position: absolute;
   z-index: 1;
+  width: 100%;
+  background-color: #080c14;
+  text-align: center;
 }
 
 #tutorial {
@@ -414,30 +457,76 @@
 }
 
 #mainText div {
-  /*border: 1px solid rgb(12, 53, 71);*/
-  width: 25px;
-  height: 25px;
+  width: 20px;
+  height: 20px;
   display: inline-block;
-  position: relative;
-  top: 0.35em;
-  margin: 0 0.42em;
+  position: static;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+#mainText .visited {
+  animation: none;
+  background-color: rgba(6, 182, 212, 0.85);
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  border-radius: 3px;
+}
+
+#mainText .visitedobject {
+  animation: none;
+  background-color: rgba(168, 85, 247, 0.85);
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  border-radius: 3px;
+}
+
+#mainText .shortest-path {
+  animation: none;
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
+  border-radius: 3px;
+}
+
+#mainText .wall {
+  animation: none;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 3px;
+}
+
+#mainText .unvisited {
+  background-color: #0d1322;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+#mainText .start {
+  animation: none;
+  border-radius: 3px;
+}
+
+#mainText .target {
+  animation: none;
+  border-radius: 50%;
+}
+
+#mainText .object {
+  animation: none;
+  border-radius: 3px;
+}
+
+#mainText .borderlessWeight {
+  animation: none;
+  border-radius: 3px;
 }
 
 #board {
-  margin-left: 5px;
-  margin-right: 5px;
+  border-collapse: collapse;
+  margin-left: auto;
+  margin-right: auto;
 }
 
-/*#tutorial {
-  position: absolute;
-  color: red;
-  height: 50px;
-  width: 200px;
-  z-index: 2;
-}*/
-
 #board td{
-  /*border: 1px solid rgb(175, 216, 248);*/
+  border: 1px solid rgba(255, 255, 255, 0.05);
   width: 25px;
   height: 25px;
 }
@@ -448,15 +537,13 @@
 }
 
 .instantvisited{
-  border: 1px solid rgb(175, 216, 248);
-  background-color: rgba(0, 190, 218, 0.75);
-  /*background-color: rgba(178, 67, 255, 0.75);*/
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  background-color: rgba(6, 182, 212, 0.85);
 }
 
 .instantvisited.weight {
-  border: 1px solid rgb(175, 216, 248);
-  background-color: rgba(0, 190, 218, 0.75);
-  /*background-color: rgba(178, 67, 255, 0.75);*/
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  background-color: rgba(6, 182, 212, 0.85);
   background-image: url(weight.svg);
   background-position: center;
   background-repeat: no-repeat;
@@ -464,7 +551,7 @@
 }
 
 .visited{
-  border: 1px solid rgb(175, 216, 248);
+  border: 1px solid rgba(6, 182, 212, 0.25);
   animation-name: visitedAnimation;
   animation-duration: 1.5s;
   animation-timing-function: ease-out;
@@ -476,7 +563,7 @@
 }
 
 .visited.weight{
-  border: 1px solid rgb(175, 216, 248);
+  border: 1px solid rgba(6, 182, 212, 0.25);
   background-image: url(weight.svg);
   background-position: center;
   background-repeat: no-repeat;
@@ -494,22 +581,22 @@
 @keyframes visitedAnimation {
   0% {
     transform: scale(.3);
-    background-color: rgba(0, 0, 66, 0.75);
+    background-color: rgba(99, 102, 241, 0.85);
     border-radius: 100%;
   }
 
   50% {
-    background-color: rgba(17, 104, 217, 0.75);
+    background-color: rgba(139, 92, 246, 0.85);
   }
 
   75% {
     transform: scale(1.2);
-    background-color: rgba(0, 217, 159, 0.75)
+    background-color: rgba(14, 165, 233, 0.85);
   }
 
   100% {
     transform: scale(1.0);
-    background-color: rgba(0, 190, 218, 0.75);
+    background-color: rgba(6, 182, 212, 0.85);
   }
 }
 
@@ -527,30 +614,29 @@
 @keyframes wallAnimation {
   0% {
     transform: scale(.3);
-    background-color: rgb(12, 53, 71);
+    background-color: #475569;
   }
 
   50% {
     transform: scale(1.2);
-    background-color: rgb(12, 53, 71);
+    background-color: #334155;
   }
 
   100% {
     transform: scale(1.0);
-    background-color: rgb(12, 53, 71);
+    background-color: #1e293b;
+    border: 1px solid #334155;
   }
 }
 
 .instantvisitedobject{
-  border: 1px solid rgb(175, 216, 248);
-  background-color: rgba(178, 67, 255, 0.75);
-  /*background-color: rgba(0, 190, 218, 0.75);*/
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  background-color: rgba(168, 85, 247, 0.85);
 }
 
 .instantvisitedobject.weight{
-  border: 1px solid rgb(175, 216, 248);
-  background-color: rgba(178, 67, 255, 0.75);
-  /*background-color: rgba(0, 190, 218, 0.75);*/
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  background-color: rgba(168, 85, 247, 0.85);
   background-image: url(weight.svg);
   background-position: center;
   background-repeat: no-repeat;
@@ -558,8 +644,7 @@
 }
 
 .visitedobject{
-  /*background:red*/
-  border: 1px solid rgb(175, 216, 248);
+  border: 1px solid rgba(168, 85, 247, 0.25);
   animation-name: visitedObjectAnimation;
   animation-duration: 1.5s;
   animation-timing-function: ease-out;
@@ -571,8 +656,7 @@
 }
 
 .visitedobject.weight{
-  /*background:red*/
-  border: 1px solid rgb(175, 216, 248);
+  border: 1px solid rgba(168, 85, 247, 0.25);
   background-image: url(weight.svg);
   background-position: center;
   background-repeat: no-repeat;
@@ -590,32 +674,35 @@
 @keyframes visitedObjectAnimation {
   0% {
     transform: scale(.3);
-    background-color: rgba(41, 4, 24, 0.75);
+    background-color: rgba(244, 63, 94, 0.85);
     border-radius: 100%;
   }
 
   50% {
-    background-color: rgba(97, 0, 20, 0.75);
+    background-color: rgba(236, 72, 153, 0.85);
   }
 
   75% {
     transform: scale(1.2);
-    background-color: rgba(216, 5, 141, 0.75)
+    background-color: rgba(217, 70, 239, 0.85);
   }
 
   100% {
     transform: scale(1.0);
-    background-color: rgba(178, 67, 255, 0.75);
+    background-color: rgba(168, 85, 247, 0.85);
   }
 }
 
 .unvisited{
-  border: 1px solid rgb(175, 216, 248);
-  background-color:white
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background-color: #0b1120;
 }
 
 .borderlessWeight {
   background-image: url(weight.svg);
+  background-color: #ea580c;
+  border-radius: 4px;
+  box-shadow: 0 0 8px rgba(234, 88, 12, 0.5);
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -630,8 +717,10 @@
 }
 
 .unvisited.weight{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background-image: url(weight.svg);
+  background-color: #ea580c;
+  border-radius: 4px;
+  box-shadow: 0 0 8px rgba(234, 88, 12, 0.5);
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -648,17 +737,17 @@
 @keyframes unvisitedWeightAnimation {
   0% {
     transform: scale(.3);
-    /*background-color: rgb(12, 53, 71);*/
+    background-color: #f97316;
   }
 
   50% {
     transform: scale(1.2);
-    /*background-color: rgb(12, 53, 71);*/
+    background-color: #ea580c;
   }
 
   100% {
     transform: scale(1.0);
-    /*background-color: rgb(12, 53, 71);*/
+    background-color: #ea580c;
   }
 }
 
@@ -667,14 +756,15 @@
 }
 
 .current{
-  border: 1px solid rgb(175, 216, 248);
-  background-color: rgb(255, 254, 106)
+  border: 1px solid #f59e0b;
+  background-color: #f59e0b;
 }
 
 .object{
-  /*border: 1px solid rgb(175, 216, 248);*/
+  background-color: #8b5cf6;
+  border-radius: 4px;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.6);
   background-image: url(diamond.svg);
-  /*background-color: rgb(255, 254, 106);*/
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -689,20 +779,20 @@
 }
 
 .instantobjectTransparent{
-  /*border: 1px solid rgb(175, 216, 248);*/
   opacity: 0.5;
   background-image: url(diamond.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
 }
 
 .objectTransparent{
-  /*border: 1px solid rgb(175, 216, 248);*/
   opacity: 0.5;
   background-image: url(diamond.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -717,10 +807,10 @@
 }
 
 .target{
-  /*border: 1px solid rgb(175, 216, 248);*/
+  background-color: #f43f5e;
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.6);
   background-image: url(circle.svg);
-  /*background-color: rgb(255, 254, 106);*/
-  /*background-color: rgba(232, 147, 12, 0.75);*/
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain;
@@ -737,28 +827,25 @@
 @keyframes specialNodes {
   0% {
     transform: scale(.3);
-    /*background-color: darkslategrey;*/
   }
 
   50% {
     transform: scale(1.2);
-    /*background-color: darkslategrey;*/
   }
 
   100% {
     transform: scale(1.0);
-    /*background-color: darkslategrey;*/
   }
 }
 
 .instantshortest-path{
-  /*border: 1px solid rgb(175, 216, 248);*/
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
 }
 
 .instantshortest-path.weight{
-  /*border: 1px solid rgb(175, 216, 248);*/
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-image: url(weight.svg);
   background-position: center;
   background-repeat: no-repeat;
@@ -766,11 +853,8 @@
 }
 
 .shortest-path{
-  /*border: 1px solid rgb(175, 216, 248);*/
-  background-color: rgb(255, 254, 106);
-  /*background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;*/
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   animation-name: triangletwo;
   animation-duration: 1.5s;
   animation-timing-function: linear;
@@ -782,8 +866,8 @@
 }
 
 .shortest-path.weight{
-  /*border: 1px solid rgb(175, 216, 248);*/
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-image: url(weight.svg);
   background-position: center;
   background-repeat: no-repeat;
@@ -801,24 +885,24 @@
 @keyframes triangletwo {
   0% {
     transform: scale(.6);
-    background-color: rgb(255, 254, 106);
+    background-color: #fde047;
   }
 
   50% {
     transform: scale(1.2);
-    background-color: rgb(255, 254, 106);
+    background-color: #fbbf24;
   }
 
   100% {
     transform: scale(1.0);
-    background-color: rgb(255, 254, 106);
+    background-color: #f59e0b;
   }
 }
 
 .shortest-path-unweighted{
-  /*border: 1px solid rgb(175, 216, 248);*/
   background:url(spaceshiptwo-up.svg);
-  background-color: rgb(255, 254, 106);
+  background-color: #f59e0b;
+  border: 1px solid #f59e0b;
   background-position: center;
   background-repeat: no-repeat;
   background-size: contain
@@ -1175,21 +1259,21 @@
   content: "\e660";
 }
 body {
-  font-family: "Lato", Helvetica, Arial, sans-serif;
-  font-size: 18px;
-  line-height: 1.72222;
-  color: #34495e;
-  background-color: #ffffff;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #94a3b8;
+  background-color: #080c14;
 }
 a {
-  color: #16a085;
+  color: #38bdf8;
   text-decoration: none;
   -webkit-transition: .25s;
           transition: .25s;
 }
 a:hover,
 a:focus {
-  color: #1abc9c;
+  color: #0ea5e9;
   text-decoration: none;
 }
 a:focus {
@@ -5402,14 +5486,19 @@ fieldset[disabled] .navbar-default .btn-link:focus {
   color: #cccccc;
 }
 .navbar-inverse {
-  background-color: #34495e;
+  background-color: #0f172a;
+  border-color: rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
 }
 .navbar-inverse .navbar-brand {
-  color: #ffffff;
+  color: #f8fafc;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 .navbar-inverse .navbar-brand:hover,
 .navbar-inverse .navbar-brand:focus {
-  color: #1abc9c;
+  color: #38bdf8;
   background-color: transparent;
 }
 .navbar-inverse .navbar-toggle:before {
@@ -5421,90 +5510,99 @@ fieldset[disabled] .navbar-default .btn-link:focus {
 }
 .navbar-inverse .navbar-toggle:hover:before,
 .navbar-inverse .navbar-toggle:focus:before {
-  color: #1abc9c;
+  color: #38bdf8;
 }
 .navbar-inverse .navbar-collapse {
-  border-color: #2f4154;
+  border-color: #1e293b;
   border-width: 2px;
 }
 .navbar-inverse .navbar-nav > li > a {
-  color: #ffffff;
+  color: #cbd5e1;
+  font-weight: 500;
+  transition: all 0.2s ease;
 }
 
-/*.navbar-inverse .navbar-nav > li.disabledA > a {
+/* .navbar-inverse .navbar-nav > li.disabledA > a {
   color: red;
-}*/
+} */
 
 .navbar-inverse .navbar-nav > li > a:hover,
 .navbar-inverse .navbar-nav > li > a:focus {
-  color: #1abc9c;
-  background-color: transparent;
+  color: #38bdf8;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
 }
 
 .navbar-inverse .navbar-nav > li.disabledA > a:hover {
-  color: rgb(185, 15, 15);
+  color: #f43f5e;
   background-color: transparent;
 }
 
 .navbar-inverse .navbar-nav > .active > a,
 .navbar-inverse .navbar-nav > .active > a:hover,
 .navbar-inverse .navbar-nav > .active > a:focus {
-  color: #ffffff;
-  background-color: #1abc9c;
+  color: #38bdf8;
+  background-color: #1e293b;
+  border-radius: 6px;
 }
 .navbar-inverse .navbar-nav > .disabled > a,
 .navbar-inverse .navbar-nav > .disabled > a:hover,
 .navbar-inverse .navbar-nav > .disabled > a:focus {
-  color: #444444;
+  color: #475569;
   background-color: transparent;
 }
 .navbar-inverse .navbar-nav > .dropdown > a:hover .caret,
 .navbar-inverse .navbar-nav > .dropdown > a:focus .caret {
-  border-top-color: #1abc9c;
-  border-bottom-color: #1abc9c;
+  border-top-color: #38bdf8;
+  border-bottom-color: #38bdf8;
 }
 .navbar-inverse .navbar-nav > .open > a,
 .navbar-inverse .navbar-nav > .open > a:hover,
 .navbar-inverse .navbar-nav > .open > a:focus {
-  background-color: #1abc9c;
-  color: #ffffff;
+  background-color: #1e293b;
+  color: #38bdf8;
   border-left-color: transparent;
+  border-radius: 6px;
 }
 .navbar-inverse .navbar-nav > .open > a .caret,
 .navbar-inverse .navbar-nav > .open > a:hover .caret,
 .navbar-inverse .navbar-nav > .open > a:focus .caret {
-  border-top-color: #ffffff;
-  border-bottom-color: #ffffff;
+  border-top-color: #38bdf8;
+  border-bottom-color: #38bdf8;
 }
 .navbar-inverse .navbar-nav > .dropdown > a .caret {
-  border-top-color: #4b6075;
-  border-bottom-color: #4b6075;
+  border-top-color: #94a3b8;
+  border-bottom-color: #94a3b8;
 }
 .navbar-inverse .navbar-nav > .open > .dropdown-menu {
-  background-color: #34495e;
-  padding: 3px 4px;
+  background-color: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  padding: 6px;
 }
 .navbar-inverse .navbar-nav > .open > .dropdown-menu > li > a {
-  color: #e1e4e7;
-  border-radius: 4px;
-  padding: 6px 9px;
+  color: #cbd5e1;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  transition: all 0.15s ease;
 }
 .navbar-inverse .navbar-nav > .open > .dropdown-menu > li > a:hover,
 .navbar-inverse .navbar-nav > .open > .dropdown-menu > li > a:focus {
-  color: #ffffff;
-  background-color: #1abc9c;
+  color: #38bdf8;
+  background-color: #1e293b;
 }
 
 .navbar-inverse .navbar-nav > .open > .dropdown-menu > li.disabledA > a:hover {
   color: #ffffff;
-  background-color: rgb(185, 15, 15);
+  background-color: #f43f5e;
 }
 
 .navbar-inverse .navbar-nav > .open > .dropdown-menu > .divider {
-  background-color: #2f4154;
-  height: 2px;
-  margin-left: -4px;
-  margin-right: -4px;
+  background-color: #1e293b;
+  height: 1px;
+  margin: 4px 0;
 }
 @media (max-width: 767px) {
   .navbar-inverse .navbar-nav > li > a {
