@@ -427,8 +427,7 @@ pv_build_client_script <- function() {
 
   function animateResult(res) {
     clearAllTimers();
-    var isFast = (board.speed === 'fast');
-    var speedMs = board.speed === 'average' ? 100 : 500;
+    var speedMs = board.speed === 'fast' ? 0 : (board.speed === 'average' ? 100 : 500);
     var relevant = ['start', 'target', 'object', 'visitedStartNodeBlue', 'visitedStartNodePurple', 'visitedObjectNode', 'visitedTargetNodePurple', 'visitedTargetNodeBlue'];
     var hasObj = !!res.has_object;
     var searchType = res.search_type || 'weighted';
@@ -448,14 +447,12 @@ pv_build_client_script <- function() {
         doneCb();
         return;
       }
-      var batch = isFast ? Math.max(1, Math.ceil(list.length / 18)) : 1;
-      var stepDelay = isFast ? 16 : 40;
+      var stepDelay = 40;
       var idx = 0;
       function stepPath() {
         if (idx === 0) setNodeClass(board.start, 'startTransparent');
-        var end = Math.min(idx + batch, list.length);
-        for (var p = Math.max(0, idx - batch); p < idx; p++) {
-          var prevItem = list[p];
+        if (idx > 0 && idx <= list.length) {
+          var prevItem = list[idx - 1];
           if (prevItem.id === 'OBJECT_NODE') {
             setNodeClass(board.object, 'objectTransparent');
           } else if (prevItem.id !== board.start && prevItem.id !== board.target) {
@@ -464,21 +461,13 @@ pv_build_client_script <- function() {
           }
         }
         if (idx < list.length) {
-          for (var c = idx; c < end; c++) {
-            var cur = list[c];
-            if (cur.id === 'OBJECT_NODE') {
-              setNodeClass(board.object, 'objectTransparent');
-            } else if (cur.id !== board.start && cur.id !== board.target) {
-              var isLead = (c === end - 1);
-              if (isLead) {
-                setNodeClass(cur.id, dirClass(cur.dir, searchType, false));
-              } else {
-                var cw = board.nodes[cur.id] && board.nodes[cur.id].weight === 15;
-                setNodeClass(cur.id, cw ? 'shortest-path weight' : 'shortest-path');
-              }
-            }
+          var cur = list[idx];
+          if (cur.id === 'OBJECT_NODE') {
+            setNodeClass(board.object, 'objectTransparent');
+          } else if (cur.id !== board.start && cur.id !== board.target) {
+            setNodeClass(cur.id, dirClass(cur.dir, searchType, false));
           }
-          idx = end;
+          idx++;
           board.animTimer = setTimeout(stepPath, stepDelay);
         } else {
           setNodeClass(board.target, dirClass(targetDir, searchType, false));
@@ -541,51 +530,22 @@ pv_build_client_script <- function() {
         return;
       }
       var i = 0;
-      if (isFast) {
-        var batch = Math.max(8, Math.ceil(v.length / 30));
-        function frameStep() {
-          if (i >= v.length) {
-            var tailId = v[v.length - 1];
-            var tailEl = document.getElementById(tailId);
-            if (tailEl && relevant.indexOf(tailEl.className) === -1 && tailEl.className === 'current') {
-              var tw = board.nodes[tailId] && board.nodes[tailId].weight === 15;
-              tailEl.className = isObjPhase ? (tw ? 'visitedobject weight' : 'visitedobject') : (tw ? 'visited weight' : 'visited');
-            }
-            onComplete();
-            return;
+      function step() {
+        if (i >= v.length) {
+          var tailId = v[v.length - 1];
+          var tailEl = document.getElementById(tailId);
+          if (tailEl && relevant.indexOf(tailEl.className) === -1 && tailEl.className === 'current') {
+            var tw = board.nodes[tailId] && board.nodes[tailId].weight === 15;
+            tailEl.className = isObjPhase ? (tw ? 'visitedobject weight' : 'visitedobject') : (tw ? 'visited weight' : 'visited');
           }
-          var end = Math.min(i + batch, v.length);
-          if (i > 0) {
-            var prevLead = v[i - 1];
-            var prevEl = document.getElementById(prevLead);
-            if (prevEl && relevant.indexOf(prevEl.className) === -1) {
-              var pw = board.nodes[prevLead] && board.nodes[prevLead].weight === 15;
-              prevEl.className = isObjPhase ? (pw ? 'visitedobject weight' : 'visitedobject') : (pw ? 'visited weight' : 'visited');
-            }
-          }
-          paintVisitedSlice(v, i, end, isObjPhase);
-          i = end;
-          board.animRaf = requestAnimationFrame(frameStep);
+          onComplete();
+          return;
         }
-        board.animRaf = requestAnimationFrame(frameStep);
-      } else {
-        function slowStep() {
-          if (i >= v.length) {
-            var tailId = v[v.length - 1];
-            var tailEl = document.getElementById(tailId);
-            if (tailEl && relevant.indexOf(tailEl.className) === -1 && tailEl.className === 'current') {
-              var tw = board.nodes[tailId] && board.nodes[tailId].weight === 15;
-              tailEl.className = isObjPhase ? (tw ? 'visitedobject weight' : 'visitedobject') : (tw ? 'visited weight' : 'visited');
-            }
-            onComplete();
-            return;
-          }
-          paintVisitedSlice(v, i, i + 1, isObjPhase);
-          i++;
-          board.animTimer = setTimeout(slowStep, speedMs);
-        }
-        board.animTimer = setTimeout(slowStep, speedMs);
+        paintVisitedSlice(v, i, i + 1, isObjPhase);
+        i++;
+        board.animTimer = setTimeout(step, speedMs);
       }
+      board.animTimer = setTimeout(step, speedMs);
     }
 
     if (hasObj) {
@@ -704,46 +664,23 @@ pv_build_client_script <- function() {
     }
 
     board.setButtonsEnabled(false);
-    var isFast = (board.speed === 'fast');
+    var delay = board.speed === 'fast' ? 5 : (board.speed === 'average' ? 25 : 75);
     var idx = 0;
-    if (isFast) {
-      var batch = Math.max(8, Math.ceil(cells.length / 28));
-      function frameMaze() {
-        if (idx >= cells.length) {
-          board.setButtonsEnabled(true);
-          return;
-        }
-        var end = Math.min(idx + batch, cells.length);
-        for (var j = idx; j < end; j++) {
-          var cid = cells[j];
-          if (board.nodes[cid]) {
-            board.nodes[cid].status = cellType === 'weight' ? 'unvisited' : 'wall';
-            board.nodes[cid].weight = cellType === 'weight' ? 15 : 0;
-            setNodeClass(cid, cls);
-          }
-        }
-        idx = end;
-        board.animRaf = requestAnimationFrame(frameMaze);
+    function stepMaze() {
+      if (idx >= cells.length) {
+        board.setButtonsEnabled(true);
+        return;
       }
-      board.animRaf = requestAnimationFrame(frameMaze);
-    } else {
-      var delay = board.speed === 'average' ? 25 : 75;
-      function stepMaze() {
-        if (idx >= cells.length) {
-          board.setButtonsEnabled(true);
-          return;
-        }
-        var cid = cells[idx];
-        if (board.nodes[cid]) {
-          board.nodes[cid].status = cellType === 'weight' ? 'unvisited' : 'wall';
-          board.nodes[cid].weight = cellType === 'weight' ? 15 : 0;
-          setNodeClass(cid, cls);
-        }
-        idx++;
-        board.animTimer = setTimeout(stepMaze, delay);
+      var cid = cells[idx];
+      if (board.nodes[cid]) {
+        board.nodes[cid].status = cellType === 'weight' ? 'unvisited' : 'wall';
+        board.nodes[cid].weight = cellType === 'weight' ? 15 : 0;
+        setNodeClass(cid, cls);
       }
+      idx++;
       board.animTimer = setTimeout(stepMaze, delay);
     }
+    board.animTimer = setTimeout(stepMaze, delay);
   }
 
   function updateRunStatsDOM(data) {
