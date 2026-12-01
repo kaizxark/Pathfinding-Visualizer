@@ -28,13 +28,17 @@ On top of the pathfinding algorithms listed above, I implemented a **Recursive D
 
 The Swarm Algorithm is an algorithm that I - at least presumably so (I was unable to find anything close to it online) - co-developed with a good friend and colleague, Hussein Farah. The algorithm is essentially a mixture of Dijkstra's Algorithm and A* Search; more precisely, while it converges to the target node like A* , it still explores quite a few neighboring nodes surrounding the start node like Dijkstra's. The algorithm differentiates itself from A* through its use of heuristics: it continually updates nodes' distance from the start node while taking into account their estimated distance from the target node. This effectively "balances" the difference in total distance between nodes closer to the start node and nodes closer to the target node, which results in the triangle-like shape of the Swarm Algorithm. We named the algorithm "Swarm" because one of its potential applications could be seen in a video-game where a character must keep track of a boss with high priority (the target node), all the while keeping tracking of neighboring enemies that might be swarming nearby. 
 
-## R Language Implementation
+## 100% R Shiny Architecture
 
-All core pathfinding algorithms and maze generators have been ported to the **R language** under the [`R/`](R/) directory:
+The entire application — frontend UI, styling, interactive grid, animations, procedural maze generators, and all pathfinding algorithms — runs purely in **R & Shiny**:
 
-- **Algorithms in R**: Dijkstra, A*, BFS, DFS, Greedy Best-First, Swarm, Convergent Swarm, Bidirectional Search, and Recursive Division.
-- **R Shiny App**: Interactive visualizer built using Shiny (`R/app.R`).
-- **R Plumber API**: REST API for pathfinding calculations (`R/api.R`).
-- **Benchmark Demo**: Standalone comparison script (`R/demo.R`).
+- `app.R`: Main Shiny application (`ui` and `server`).
+- `R/engine.R`: Vectorized pathfinding engine (Dijkstra, A*, Greedy Best-First, Swarm, Convergent Swarm, Bidirectional Swarm, BFS, DFS, plus two-phase Bomb search).
+- `R/maze_algorithms.R`: Recursive Division (standard, vertical skew, horizontal skew), Random Wall/Weight mazes, and Stair pattern.
+- `R/run_stats.R`: Server-side run telemetry and comparison table generator.
+- `R/ui_assets.R`, `R/ui_styles.R`, `R/ui_client.R`: Pure R UI styling, inline SVG sprites, and client animation bridge.
 
-See the [`R/README.md`](R/README.md) for full documentation and execution instructions. 
+Run locally with:
+```r
+shiny::runApp()
+```

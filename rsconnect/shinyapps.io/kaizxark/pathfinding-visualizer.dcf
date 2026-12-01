@@ -1,0 +1,11 @@
+name: pathfinding-visualizer
+title: Pathfinding Visualizer
+username: kaizxark
+account: kaizxark
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 18560028
+appGuid:
+bundleId: 12890836
+url: https://kaizxark.shinyapps.io/pathfinding-visualizer/
+version: 1
