@@ -5,7 +5,8 @@
 
 library(shiny)
 
-if (!exists("r_solve_board")) {
+if (!exists("r_pathfind")) {
+  source("R/algorithm_metadata.R")
   source("R/engine.R")
   source("R/maze_algorithms.R")
   source("R/run_stats.R")
@@ -70,17 +71,15 @@ ui <- bootstrapPage(
               tags$li(id = "startButtonCreateMazeThree", tags$a(href = "#", "Recursive Division (vertical skew)")),
               tags$li(id = "startButtonCreateMazeFour", tags$a(href = "#", "Recursive Division (horizontal skew)")),
               tags$li(id = "startButtonCreateMazeOne", tags$a(href = "#", "Basic Random Maze")),
-              tags$li(id = "startButtonCreateMazeWeights", tags$a(href = "#", "Basic Weight Maze")),
               tags$li(id = "startStairDemonstration", tags$a(href = "#", "Simple Stair Pattern"))
             )
           ),
-          tags$li(id = "startButtonAddObject", tags$a(href = "#", "Add Bomb")),
           tags$li(
             id = "startButtonStart",
             tags$button(id = "actualStartButton", class = "btn btn-default navbar-btn", type = "button", "Visualize!")
           ),
           tags$li(id = "startButtonClearBoard", tags$a(href = "#", "Clear Board")),
-          tags$li(id = "startButtonClearWalls", tags$a(href = "#", "Clear Walls & Weights")),
+          tags$li(id = "startButtonClearWalls", tags$a(href = "#", "Clear Walls")),
           tags$li(id = "startButtonClearPath", tags$a(href = "#", "Clear Path")),
           tags$li(
             class = "dropdown",
@@ -110,8 +109,6 @@ ui <- bootstrapPage(
       tags$ul(
         tags$li(tags$div(class = "start"), "Start Node"),
         tags$li(tags$div(class = "target"), "Target Node"),
-        tags$li(id = "bombLegend", tags$div(class = "object"), "Bomb Node"),
-        tags$li(id = "weightLegend", tags$div(class = "borderlessWeight"), "Weight Node"),
         tags$li(tags$div(class = "unvisited"), "Unvisited Node"),
         tags$li(tags$div(class = "visited"), tags$div(class = "visitedobject"), "Visited Nodes"),
         tags$li(tags$div(class = "shortest-path"), "Shortest-path Node"),
@@ -179,7 +176,6 @@ server <- function(input, output, session) {
       reset_stats_store()
     }
   }, ignoreInit = TRUE)
-
   observeEvent(input$pv_maze_req, {
     req <- input$pv_maze_req
     if (is.null(req$maze_type)) return()
@@ -190,13 +186,11 @@ server <- function(input, output, session) {
       rows = as.integer(req$rows),
       cols = as.integer(req$cols),
       start_id = as.character(req$start),
-      target_id = as.character(req$target),
-      object_id = if (!is.null(req$object)) as.character(req$object) else ""
+      target_id = as.character(req$target)
     )
 
     session$sendCustomMessage("pv_maze_res", list(
       cells = I(mres$cells),
-      cell_type = mres$cell_type,
       animate = isTRUE(mres$animate)
     ))
   }, ignoreInit = TRUE)
@@ -212,69 +206,58 @@ server <- function(input, output, session) {
       "manhattanDistance"
     }
     walls <- pv_parse_id_list(req$walls, req$walls_str)
-    weights <- pv_parse_id_list(req$weights, req$weights_str)
-    obj_id <- if (!is.null(req$object)) as.character(req$object) else ""
 
-    sol <- r_solve_board(
+    sol <- r_pathfind(
       algorithm = algo,
       heuristic = heur,
       rows = as.integer(req$rows),
       cols = as.integer(req$cols),
       start_id = as.character(req$start),
       target_id = as.character(req$target),
-      object_id = obj_id,
-      walls = walls,
-      weights = weights
+      walls = walls
     )
 
-    # Record stats in R when no Bomb object is active
-    if (!isTRUE(sol$has_object)) {
-      key <- paste(algo, if (!is.null(req$heuristic)) as.character(req$heuristic) else "", sep = "|")
-      sig <- pv_layout_signature(req, walls = walls, weights = weights)
-      if (!identical(stats_store$layout, sig)) {
-        stats_store$rows <- list()
-        stats_store$layout <- sig
-      }
-      prev <- stats_store$rows[[key]]
-      lbl <- pv_algo_labels(algo, heur)
-      rows_copy <- stats_store$rows
-      rows_copy[[key]] <- list(
-        key = key,
-        label = lbl$label,
-        short = lbl$short,
-        success = isTRUE(sol$success),
-        nodes = as.integer(sol$nodes_visited),
-        path = if (is.null(sol$path_steps)) NULL else as.integer(sol$path_steps),
-        cost = sol$cost,
-        time = sol$elapsed_ms,
-        runs = if (is.null(prev)) 1L else prev$runs + 1L
-      )
-      stats_store$rows <- rows_copy
-      stats_store$last_key <- key
-      session$sendCustomMessage("pv_stats", pv_build_stats_payload(list(
-        rows = rows_copy,
-        last_key = key
-      )))
+    key <- paste(algo, if (!is.null(req$heuristic)) as.character(req$heuristic) else "", sep = "|")
+    sig <- pv_layout_signature(req, walls = walls)
+    if (!identical(stats_store$layout, sig)) {
+      stats_store$rows <- list()
+      stats_store$layout <- sig
     }
-
-    format_phase <- function(ph) {
-      if (is.null(ph)) return(NULL)
-      list(
-        visited = I(ph$visited),
-        path_ids = I(ph$path_ids),
-        path_dirs = I(ph$path_dirs),
-        target_dir = as.character(ph$target_dir)
-      )
-    }
+    prev <- stats_store$rows[[key]]
+    lbl <- pv_algo_labels(algo, heur)
+    rows_copy <- stats_store$rows
+    rows_copy[[key]] <- list(
+      key = key,
+      label = lbl$label,
+      short = lbl$short,
+      success = isTRUE(sol$success),
+      nodes = as.integer(sol$nodes_visited_count),
+      discovered = as.integer(sol$nodes_discovered),
+      expanded = as.integer(sol$nodes_expanded),
+      peak_frontier = as.integer(sol$peak_frontier),
+      frontier_remaining = as.integer(sol$frontier_remaining),
+      optimality_note = if (!is.null(lbl$meta)) lbl$meta$optimality_note else "",
+      path = if (is.null(sol$path_length)) NULL else as.integer(sol$path_length),
+      cost = sol$cost,
+      time = sol$elapsed_ms,
+      runs = if (is.null(prev)) 1L else prev$runs + 1L
+    )
+    stats_store$rows <- rows_copy
+    stats_store$last_key <- key
+    session$sendCustomMessage("pv_stats", pv_build_stats_payload(list(
+      rows = rows_copy,
+      last_key = key
+    )))
 
     session$sendCustomMessage("pv_solve_res", list(
       instant = isTRUE(req$instant),
-      has_object = isTRUE(sol$has_object),
-      search_type = sol$search_type,
-      bidirectional = isTRUE(sol$bidirectional),
+      search_type = if (algo %in% c("bfs", "dfs")) "unweighted" else "weighted",
+      bidirectional = identical(algo, "bidirectional"),
       success = isTRUE(sol$success),
-      phase1 = format_phase(sol$phase1),
-      phase2 = format_phase(sol$phase2)
+      visited = I(sol$visited_order),
+      path_ids = I(sol$path_ids),
+      path_dirs = I(sol$path_dirs),
+      target_dir = as.character(sol$target_dir)
     ))
   }, ignoreInit = TRUE)
 }

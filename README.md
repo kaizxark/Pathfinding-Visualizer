@@ -33,8 +33,8 @@ The Swarm Algorithm is an algorithm that I - at least presumably so (I was unabl
 The entire application — frontend UI, styling, interactive grid, animations, procedural maze generators, and all pathfinding algorithms — runs purely in **R & Shiny**:
 
 - `app.R`: Main Shiny application (`ui` and `server`).
-- `R/engine.R`: Vectorized pathfinding engine (Dijkstra, A*, Greedy Best-First, Swarm, Convergent Swarm, Bidirectional Swarm, BFS, DFS, plus two-phase Bomb search).
-- `R/maze_algorithms.R`: Recursive Division (standard, vertical skew, horizontal skew), Random Wall/Weight mazes, and Stair pattern.
+- `R/engine.R`: Vectorized pathfinding engine (Dijkstra, A*, Greedy Best-First, Swarm, Convergent Swarm, Bidirectional Swarm, BFS, DFS).
+- `R/maze_algorithms.R`: Recursive Division (standard, vertical skew, horizontal skew), Random Wall maze, and Stair pattern.
 - `R/run_stats.R`: Server-side run telemetry and comparison table generator.
 - `R/ui_assets.R`, `R/ui_styles.R`, `R/ui_client.R`: Pure R UI styling, inline SVG sprites, and client animation bridge.
 

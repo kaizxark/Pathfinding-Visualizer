@@ -1,6 +1,7 @@
 # ==============================================================================
 # Pathfinding Visualizer: Optimized Vectorized Core R Engine
-# Active-frontier O(1) swap-delete indexing + exact authentic algorithm rules
+# Authentic implementations with (cell, heading) state-space optimality for
+# turn-cost Dijkstra/A*, unified telemetry, and exact traversal cost tracking.
 # ==============================================================================
 
 r_coord_to_id <- function(r, c) {
@@ -44,14 +45,52 @@ r_flip_dir <- function(code) {
   c(3L, 4L, 1L, 2L)[code]
 }
 
+r_path_step_dirs_and_cost <- function(path_cells, all_r, all_c,
+                                      init_dir = 2L, weighted = TRUE) {
+  n_p <- length(path_cells)
+  if (n_p <= 1L) {
+    return(list(
+      path_dirs = character(0),
+      target_dir = "",
+      actual_cost = if (n_p == 1L) 0 else NULL
+    ))
+  }
+
+  step_dirs <- character(n_p - 1L)
+  cur_dir <- init_dir
+  total_cost <- 0
+
+  for (i in seq_len(n_p - 1L)) {
+    u <- path_cells[i]
+    v <- path_cells[i + 1L]
+    dr <- all_r[v] - all_r[u]
+    dc <- all_c[v] - all_c[u]
+    td <- r_turn_cost_dir(dr, dc, cur_dir)
+    step_dirs[i] <- r_dir_name(as.integer(td[2L]))
+    if (weighted) {
+      total_cost <- total_cost + td[1L]
+      cur_dir <- as.integer(td[2L])
+    } else {
+      total_cost <- total_cost + 1
+    }
+  }
+
+  list(
+    path_dirs = if (n_p > 2L) step_dirs[seq_len(n_p - 2L)] else character(0),
+    target_dir = step_dirs[n_p - 1L],
+    actual_cost = total_cost
+  )
+}
+
 #' Core Single-Phase Pathfinding Solver in R
 r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
                        rows, cols, start_id, target_id,
-                       walls = character(0), weights = character(0)) {
+                       walls = character(0)) {
   t0 <- proc.time()[3]
   rows <- as.integer(rows)
   cols <- as.integer(cols)
   n_cells <- rows * cols
+  is_unweighted <- algorithm %in% c("bfs", "dfs")
 
   empty_result <- function(elapsed = 0) {
     list(
@@ -63,19 +102,24 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
       target_dir = "",
       middle_node = "",
       cost = NULL,
+      actual_cost = NULL,
+      nodes_discovered = 0L,
       nodes_visited_count = 0L,
+      nodes_expanded = 0L,
+      frontier_remaining = 0L,
+      peak_frontier = 0L,
       path_length = NULL,
       elapsed_ms = elapsed
     )
   }
 
   if (is.null(start_id) || is.null(target_id) || !nzchar(start_id) || !nzchar(target_id) ||
-      start_id == target_id || rows <= 0L || cols <= 0L) {
+      rows <= 0L || cols <= 0L) {
     return(empty_result(0))
   }
 
   id_to_idx <- function(id) {
-    p <- as.integer(strsplit(id, "-", fixed = TRUE)[[1]])
+    p <- suppressWarnings(as.integer(strsplit(id, "-", fixed = TRUE)[[1]]))
     if (length(p) != 2L || anyNA(p)) return(NA_integer_)
     if (p[1] < 0L || p[1] >= rows || p[2] < 0L || p[2] >= cols) return(NA_integer_)
     p[1] * cols + p[2] + 1L
@@ -86,8 +130,8 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
     id_vec <- id_vec[nzchar(id_vec)]
     if (length(id_vec) == 0L) return(integer(0))
     parts <- strsplit(id_vec, "-", fixed = TRUE)
-    r_vals <- as.integer(vapply(parts, `[`, character(1), 1L))
-    c_vals <- as.integer(vapply(parts, `[`, character(1), 2L))
+    r_vals <- suppressWarnings(as.integer(vapply(parts, `[`, character(1), 1L)))
+    c_vals <- suppressWarnings(as.integer(vapply(parts, `[`, character(1), 2L)))
     valid <- !is.na(r_vals) & !is.na(c_vals) & r_vals >= 0L & r_vals < rows & c_vals >= 0L & c_vals < cols
     r_vals[valid] * cols + c_vals[valid] + 1L
   }
@@ -95,6 +139,29 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
   start_idx <- id_to_idx(start_id)
   target_idx <- id_to_idx(target_id)
   if (is.na(start_idx) || is.na(target_idx)) return(empty_result(0))
+
+  # Trivial zero-step case: start == target
+  if (start_idx == target_idx) {
+    elapsed_ms <- round((proc.time()[3] - t0) * 1000, 2)
+    return(list(
+      success = TRUE,
+      visited_order = c(start_id),
+      shortest_path = c(start_id),
+      path_ids = character(0),
+      path_dirs = character(0),
+      target_dir = "",
+      middle_node = if (algorithm == "bidirectional") start_id else "",
+      cost = if (is_unweighted) NULL else 0,
+      actual_cost = 0,
+      nodes_discovered = 1L,
+      nodes_visited_count = 1L,
+      nodes_expanded = 0L,
+      frontier_remaining = 0L,
+      peak_frontier = 1L,
+      path_length = 0L,
+      elapsed_ms = elapsed_ms
+    ))
+  }
 
   all_idx <- seq_len(n_cells)
   all_r <- (all_idx - 1L) %/% cols
@@ -106,15 +173,6 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
   if (length(w_idx) > 0L) wall_mask[w_idx] <- TRUE
   wall_mask[start_idx] <- FALSE
   wall_mask[target_idx] <- FALSE
-
-  weight_val <- numeric(n_cells)
-  if (length(weights) > 0L && !(algorithm %in% c("bfs", "dfs"))) {
-    wt_idx <- ids_to_idx_vec(weights)
-    if (length(wt_idx) > 0L) {
-      wt_idx <- wt_idx[!wall_mask[wt_idx]]
-      weight_val[wt_idx] <- 15
-    }
-  }
 
   tr <- all_r[target_idx]
   tc <- all_c[target_idx]
@@ -136,6 +194,12 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
   other_dir <- integer(n_cells)
   other_dist <- rep(Inf, n_cells)
 
+  discovered_count <- 1L
+  expanded_count <- 0L
+  frontier_remaining <- 0L
+  peak_frontier <- 1L
+  path_cells <- integer(0)
+
   # Precomputed turn-cost matrix indexed by [neighbor_k, curr_dir] for dr=c(-1,1,0,0), dc=c(0,0,-1,1)
   # Direction codes: 1=up, 2=right, 3=down, 4=left
   m_dir <- c(1L, 3L, 4L, 2L)
@@ -145,6 +209,8 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
     3, 1, 2, 2, # cdir = 3 (down)
     2, 2, 1, 3  # cdir = 4 (left)
   ), nrow = 4L, ncol = 4L)
+
+  init_dir <- if (algorithm == "astar") 1L else 2L
 
   # 1. Breadth-First Search (BFS)
   if (algorithm == "bfs") {
@@ -163,6 +229,7 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
       q_head <- q_head + 1L
       v_len <- v_len + 1L
       visited_idx[v_len] <- curr
+      expanded_count <- expanded_count + 1L
       if (curr == target_idx) {
         target_reached <- TRUE
         break
@@ -176,13 +243,17 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
           nbr <- nr * cols + nc + 1L
           if (!wall_mask[nbr] && !explored[nbr]) {
             explored[nbr] <- TRUE
+            discovered_count <- discovered_count + 1L
             prev_idx[nbr] <- curr
             q_tail <- q_tail + 1L
             queue[q_tail] <- nbr
           }
         }
       }
+      q_sz <- q_tail - q_head + 1L
+      if (q_sz > peak_frontier) peak_frontier <- q_sz
     }
+    frontier_remaining <- max(0L, q_tail - q_head + 1L)
   }
   # 2. Depth-First Search (DFS)
   else if (algorithm == "dfs") {
@@ -190,6 +261,8 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
     sp <- 1L
     stack[1L] <- start_idx
     explored <- logical(n_cells)
+    discovered_mask <- logical(n_cells)
+    discovered_mask[start_idx] <- TRUE
 
     dr_vec <- c(0L, 1L, 0L, -1L)
     dc_vec <- c(-1L, 0L, 1L, 0L)
@@ -201,6 +274,7 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
       explored[curr] <- TRUE
       v_len <- v_len + 1L
       visited_idx[v_len] <- curr
+      expanded_count <- expanded_count + 1L
       if (curr == target_idx) {
         target_reached <- TRUE
         break
@@ -213,88 +287,140 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
         if (nr >= 0L && nr < rows && nc >= 0L && nc < cols) {
           nbr <- nr * cols + nc + 1L
           if (!wall_mask[nbr] && !explored[nbr]) {
+            if (!discovered_mask[nbr]) {
+              discovered_mask[nbr] <- TRUE
+              discovered_count <- discovered_count + 1L
+            }
             prev_idx[nbr] <- curr
             sp <- sp + 1L
             stack[sp] <- nbr
           }
         }
       }
+      if (sp > peak_frontier) peak_frontier <- sp
     }
+    frontier_remaining <- sp
   }
-  # 3. A* Search (Active Frontier Array)
-  else if (algorithm == "astar") {
-    dist_vec[start_idx] <- 0
-    total_vec <- rep(Inf, n_cells)
-    total_vec[start_idx] <- 0
-    dir_code[start_idx] <- 1L # "up" matching astar.js
+  # 3. Optimal (cell, heading) state-space solvers: Dijkstra & A*
+  else if (algorithm %in% c("dijkstra", "astar")) {
+    use_h <- (algorithm == "astar")
+    n_states <- n_cells * 4L
+    dist_st <- rep(Inf, n_states)
+    f_st <- if (use_h) rep(Inf, n_states) else NULL
+    prev_st <- integer(n_states)
+    closed_st <- logical(n_states)
+    cell_visited <- logical(n_cells)
+    cell_discovered <- logical(n_cells)
+    cell_discovered[start_idx] <- TRUE
 
-    open_vec <- integer(n_cells)
-    open_pos <- integer(n_cells)
-    closed_mask <- logical(n_cells)
-    open_vec[1L] <- start_idx
-    open_pos[start_idx] <- 1L
+    open_vec <- integer(n_states)
+    open_pos <- integer(n_states)
+    st0 <- (start_idx - 1L) * 4L + init_dir
+    dist_st[st0] <- 0
+    if (use_h) f_st[st0] <- h_to_target[start_idx]
+    open_vec[1L] <- st0
+    open_pos[st0] <- 1L
     open_len <- 1L
 
     dr_vec <- c(-1L, 1L, 0L, 0L)
     dc_vec <- c(0L, 0L, -1L, 1L)
+    target_st <- NA_integer_
 
     while (open_len > 0L) {
       active <- open_vec[seq_len(open_len)]
-      t_vals <- total_vec[active]
-      min_t <- min(t_vals)
-      if (!is.finite(min_t)) break
-      tied_slots <- which(t_vals == min_t)
-      best_slot <- if (length(tied_slots) == 1L) {
-        tied_slots
+      if (use_h) {
+        f_vals <- f_st[active]
+        min_f <- min(f_vals)
+        if (!is.finite(min_f)) break
+        tied <- which(f_vals == min_f)
+        best_slot <- if (length(tied) == 1L) {
+          tied
+        } else {
+          cells_t <- ((active[tied] - 1L) %/% 4L) + 1L
+          h_vals <- h_to_target[cells_t]
+          min_h <- min(h_vals)
+          h_tied <- tied[h_vals == min_h]
+          if (length(h_tied) == 1L) h_tied else h_tied[which.min(active[h_tied])]
+        }
       } else {
-        h_vals <- h_to_target[active[tied_slots]]
-        min_h <- min(h_vals)
-        h_tied <- tied_slots[h_vals == min_h]
-        if (length(h_tied) == 1L) h_tied else h_tied[which.min(active[h_tied])]
+        d_vals <- dist_st[active]
+        min_d <- min(d_vals)
+        if (!is.finite(min_d)) break
+        tied <- which(d_vals == min_d)
+        best_slot <- if (length(tied) == 1L) tied else tied[which.min(active[tied])]
       }
-      curr <- active[best_slot]
 
+      u_st <- active[best_slot]
       last_u <- open_vec[open_len]
       open_vec[best_slot] <- last_u
       open_pos[last_u] <- best_slot
-      open_pos[curr] <- 0L
+      open_pos[u_st] <- 0L
       open_len <- open_len - 1L
 
-      closed_mask[curr] <- TRUE
-      v_len <- v_len + 1L
-      visited_idx[v_len] <- curr
+      closed_st[u_st] <- TRUE
+      expanded_count <- expanded_count + 1L
+
+      curr <- ((u_st - 1L) %/% 4L) + 1L
+      cdir <- ((u_st - 1L) %% 4L) + 1L
+      if (!cell_visited[curr]) {
+        cell_visited[curr] <- TRUE
+        v_len <- v_len + 1L
+        visited_idx[v_len] <- curr
+      }
 
       if (curr == target_idx) {
         target_reached <- TRUE
+        target_st <- u_st
         break
       }
 
       cr <- all_r[curr]
       cc <- all_c[curr]
-      cd <- dist_vec[curr]
-      cdir <- dir_code[curr]
+      cd <- dist_st[u_st]
 
       for (k in 1:4) {
         nr <- cr + dr_vec[k]
         nc <- cc + dc_vec[k]
         if (nr >= 0L && nr < rows && nc >= 0L && nc < cols) {
           nbr <- nr * cols + nc + 1L
-          if (!wall_mask[nbr] && !closed_mask[nbr]) {
-            cand <- cd + weight_val[nbr] + k_turn_cost[k, cdir]
-            if (cand < dist_vec[nbr]) {
-              dist_vec[nbr] <- cand
-              total_vec[nbr] <- cand + h_to_target[nbr]
-              prev_idx[nbr] <- curr
-              dir_code[nbr] <- m_dir[k]
-              if (open_pos[nbr] == 0L) {
-                open_len <- open_len + 1L
-                open_vec[open_len] <- nbr
-                open_pos[nbr] <- open_len
+          if (!wall_mask[nbr]) {
+            ndir <- m_dir[k]
+            nst <- (nbr - 1L) * 4L + ndir
+            if (!closed_st[nst]) {
+              cand <- cd + k_turn_cost[k, cdir]
+              if (cand < dist_st[nst]) {
+                dist_st[nst] <- cand
+                if (use_h) f_st[nst] <- cand + h_to_target[nbr]
+                prev_st[nst] <- u_st
+                if (!cell_discovered[nbr]) {
+                  cell_discovered[nbr] <- TRUE
+                  discovered_count <- discovered_count + 1L
+                }
+                if (open_pos[nst] == 0L) {
+                  open_len <- open_len + 1L
+                  open_vec[open_len] <- nst
+                  open_pos[nst] <- open_len
+                }
               }
             }
           }
         }
       }
+      if (open_len > peak_frontier) peak_frontier <- open_len
+    }
+
+    frontier_remaining <- open_len
+    if (target_reached && !is.na(target_st)) {
+      rev_cells <- integer(0)
+      cur_st <- target_st
+      guard <- 0L
+      while (cur_st > 0L && guard <= n_states) {
+        rev_cells <- c(((cur_st - 1L) %/% 4L) + 1L, rev_cells)
+        if (cur_st == st0) break
+        cur_st <- prev_st[cur_st]
+        guard <- guard + 1L
+      }
+      path_cells <- rev_cells
     }
   }
   # 4. Bidirectional Swarm Search (Dual Active Frontier Arrays)
@@ -308,8 +434,14 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
     open2 <- integer(n_cells); pos2 <- integer(n_cells)
     closed_one <- logical(n_cells)
     closed_two <- logical(n_cells)
+    discovered_mask <- logical(n_cells)
+    discovered_mask[start_idx] <- TRUE
+    discovered_mask[target_idx] <- TRUE
+    discovered_count <- 2L
+
     open1[1L] <- start_idx; pos1[start_idx] <- 1L; len1 <- 1L
     open2[1L] <- target_idx; pos2[target_idx] <- 1L; len2 <- 1L
+    peak_frontier <- 2L
 
     dr_vec <- c(-1L, 1L, 0L, 0L)
     dc_vec <- c(0L, 0L, -1L, 1L)
@@ -336,11 +468,14 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
 
       closed_one[c1] <- TRUE
       closed_two[c2] <- TRUE
+      expanded_count <- expanded_count + if (c1 == c2) 1L else 2L
 
       v_len <- v_len + 1L
       visited_idx[v_len] <- c1
-      v_len <- v_len + 1L
-      visited_idx[v_len] <- c2
+      if (c2 != c1) {
+        v_len <- v_len + 1L
+        visited_idx[v_len] <- c2
+      }
 
       if (closed_two[c1]) {
         middle_idx <- c1
@@ -363,12 +498,15 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
         if (nr >= 0L && nr < rows && nc >= 0L && nc < cols) {
           nbr <- nr * cols + nc + 1L
           if (!wall_mask[nbr] && !closed_one[nbr]) {
-            wf <- if (weight_val[nbr] == 15) 15 else 1
-            cand <- d1 + (wf + k_turn_cost[k, dir1]) * h_to_target[nbr]
+            cand <- d1 + (1 + k_turn_cost[k, dir1]) * h_to_target[nbr]
             if (cand < dist_vec[nbr]) {
               dist_vec[nbr] <- cand
               prev_idx[nbr] <- c1
               dir_code[nbr] <- m_dir[k]
+              if (!discovered_mask[nbr]) {
+                discovered_mask[nbr] <- TRUE
+                discovered_count <- discovered_count + 1L
+              }
               if (pos1[nbr] == 0L) {
                 len1 <- len1 + 1L
                 open1[len1] <- nbr
@@ -386,12 +524,15 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
         if (nr >= 0L && nr < rows && nc >= 0L && nc < cols) {
           nbr <- nr * cols + nc + 1L
           if (!wall_mask[nbr] && !closed_two[nbr]) {
-            wf <- if (weight_val[nbr] == 15) 15 else 1
-            cand <- d2 + (wf + k_turn_cost[k, dir2]) * h_to_start[nbr]
+            cand <- d2 + (1 + k_turn_cost[k, dir2]) * h_to_start[nbr]
             if (cand < other_dist[nbr]) {
               other_dist[nbr] <- cand
               other_prev[nbr] <- c2
               other_dir[nbr] <- m_dir[k]
+              if (!discovered_mask[nbr]) {
+                discovered_mask[nbr] <- TRUE
+                discovered_count <- discovered_count + 1L
+              }
               if (pos2[nbr] == 0L) {
                 len2 <- len2 + 1L
                 open2[len2] <- nbr
@@ -401,33 +542,35 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
           }
         }
       }
+
+      tot_open <- len1 + len2
+      if (tot_open > peak_frontier) peak_frontier <- tot_open
     }
+    frontier_remaining <- len1 + len2
   }
-  # 5. Dijkstra, Greedy Best-First, Swarm, Convergent Swarm (Active Frontier Array)
+  # 5. Greedy Best-First, Swarm, Swarm^2, Convergent Swarm
   else {
     dist_vec[start_idx] <- 0
     dir_code[start_idx] <- 2L # "right"
 
     # Integer mode code outside inner loop:
-    # 1=dijkstra, 2=greedy, 3=swarm_pow2, 4=convergent_swarm, 5=swarm
-    algo_mode <- if (algorithm == "dijkstra") {
-      1L
-    } else if (algorithm == "greedy") {
+    # 2=greedy, 3=swarm_pow2, 4=convergent_swarm, 5=swarm
+    algo_mode <- if (algorithm == "greedy") {
       2L
     } else if (algorithm == "convergent_swarm" ||
                ((algorithm == "CLA" || algorithm == "swarm") && heuristic == "extraPoweredManhattanDistance")) {
       4L
     } else if ((algorithm == "CLA" || algorithm == "swarm") && heuristic == "poweredManhattanDistance") {
       3L
-    } else if (algorithm == "CLA" || algorithm == "swarm") {
-      5L
     } else {
-      1L
+      5L
     }
 
     open_vec <- integer(n_cells)
     open_pos <- integer(n_cells)
     closed_mask <- logical(n_cells)
+    discovered_mask <- logical(n_cells)
+    discovered_mask[start_idx] <- TRUE
     open_vec[1L] <- start_idx
     open_pos[start_idx] <- 1L
     open_len <- 1L
@@ -451,6 +594,7 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
       open_len <- open_len - 1L
 
       closed_mask[curr] <- TRUE
+      expanded_count <- expanded_count + 1L
       v_len <- v_len + 1L
       visited_idx[v_len] <- curr
 
@@ -471,25 +615,24 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
           nbr <- nr * cols + nc + 1L
           if (!wall_mask[nbr] && !closed_mask[nbr]) {
             t_cost <- k_turn_cost[k, cdir]
-            wt <- weight_val[nbr]
-            cand <- if (algo_mode == 1L) {
-              cd + wt + t_cost
-            } else if (algo_mode == 2L) {
-              wt + t_cost + h_to_target[nbr]
+            cand <- if (algo_mode == 2L) {
+              t_cost + 1 + h_to_target[nbr]
             } else if (algo_mode == 4L) {
-              wf <- if (wt == 15) 15 else 1
-              cd + (t_cost + wf) * (h_to_target[nbr] ^ 7)
+              cd + (t_cost + 1) * (h_to_target[nbr] ^ 7)
             } else if (algo_mode == 5L) {
-              wf <- if (wt == 15) 15 else 1
-              cd + (t_cost + wf) * h_to_target[nbr]
+              cd + (t_cost + 1) * h_to_target[nbr]
             } else {
-              cd + wt + t_cost + (h_to_target[nbr] ^ 2)
+              cd + 1 + t_cost + (h_to_target[nbr] ^ 2)
             }
 
             if (cand < dist_vec[nbr]) {
               dist_vec[nbr] <- cand
               prev_idx[nbr] <- curr
               dir_code[nbr] <- m_dir[k]
+              if (!discovered_mask[nbr]) {
+                discovered_mask[nbr] <- TRUE
+                discovered_count <- discovered_count + 1L
+              }
               if (open_pos[nbr] == 0L) {
                 open_len <- open_len + 1L
                 open_vec[open_len] <- nbr
@@ -499,138 +642,97 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
           }
         }
       }
+      if (open_len > peak_frontier) peak_frontier <- open_len
     }
+    frontier_remaining <- open_len
   }
 
   visited_order <- if (v_len > 0L) all_ids[visited_idx[seq_len(v_len)]] else character(0)
 
-  # Reconstruct path nodes (intermediate cells) + full shortest_path
+  # Reconstruct path cells when needed
+  if (target_reached && length(path_cells) == 0L) {
+    if (algorithm == "bidirectional" && !is.na(middle_idx)) {
+      if (middle_idx == target_idx) {
+        fwd <- integer(0)
+        curr <- target_idx
+        guard <- 0L
+        while (curr > 0L && guard <= n_cells) {
+          fwd <- c(curr, fwd)
+          if (curr == start_idx) break
+          curr <- prev_idx[curr]
+          guard <- guard + 1L
+        }
+        path_cells <- fwd
+      } else if (middle_idx == start_idx) {
+        bwd <- c(start_idx)
+        curr2 <- other_prev[start_idx]
+        guard <- 0L
+        while (curr2 > 0L && guard <= n_cells) {
+          bwd <- c(bwd, curr2)
+          if (curr2 == target_idx) break
+          curr2 <- other_prev[curr2]
+          guard <- guard + 1L
+        }
+        path_cells <- bwd
+      } else {
+        fwd <- integer(0)
+        curr <- middle_idx
+        guard <- 0L
+        while (curr > 0L && guard <= n_cells) {
+          fwd <- c(curr, fwd)
+          if (curr == start_idx) break
+          curr <- prev_idx[curr]
+          guard <- guard + 1L
+        }
+        bwd <- integer(0)
+        curr2 <- other_prev[middle_idx]
+        guard <- 0L
+        while (curr2 > 0L && guard <= n_cells) {
+          bwd <- c(bwd, curr2)
+          if (curr2 == target_idx) break
+          curr2 <- other_prev[curr2]
+          guard <- guard + 1L
+        }
+        path_cells <- c(fwd, bwd)
+      }
+    } else {
+      rev_cells <- integer(0)
+      curr <- target_idx
+      guard <- 0L
+      while (curr > 0L && guard <= n_cells) {
+        rev_cells <- c(curr, rev_cells)
+        if (curr == start_idx) break
+        curr <- prev_idx[curr]
+        guard <- guard + 1L
+      }
+      path_cells <- rev_cells
+    }
+  }
+
   path_ids <- character(0)
   path_dirs <- character(0)
   shortest_path <- character(0)
   target_dir <- ""
   cost_val <- NULL
+  actual_cost <- NULL
 
-  if (target_reached) {
-    if (algorithm == "bidirectional" && !is.na(middle_idx)) {
-      if (middle_idx == target_idx) {
-        # Forward frontier reached target directly
-        mid_nodes <- integer(0)
-        mid_dirs <- integer(0)
-        curr <- prev_idx[target_idx]
-        guard <- 0L
-        while (curr > 0L && curr != start_idx && guard < n_cells) {
-          mid_nodes <- c(curr, mid_nodes)
-          mid_dirs <- c(dir_code[curr], mid_dirs)
-          curr <- prev_idx[curr]
-          guard <- guard + 1L
-        }
-        path_ids <- all_ids[mid_nodes]
-        path_dirs <- vapply(mid_dirs, r_dir_name, character(1))
-        shortest_path <- c(start_id, path_ids, target_id)
-        target_dir <- r_dir_name(dir_code[target_idx])
-      } else if (middle_idx == start_idx) {
-        # Backward frontier reached start directly
-        bwd_nodes <- integer(0)
-        bwd_dirs <- integer(0)
-        prev_bwd <- start_idx
-        curr2 <- other_prev[start_idx]
-        if (curr2 == target_idx) {
-          t_td <- r_turn_cost_dir(all_r[target_idx] - all_r[start_idx], all_c[target_idx] - all_c[start_idx], 2L)
-          dir_code[target_idx] <- as.integer(t_td[2])
-        }
-        guard <- 0L
-        while (curr2 > 0L && curr2 != target_idx && guard < n_cells) {
-          step_td <- r_turn_cost_dir(all_r[curr2] - all_r[prev_bwd], all_c[curr2] - all_c[prev_bwd], 2L)
-          bwd_nodes <- c(bwd_nodes, curr2)
-          bwd_dirs <- c(bwd_dirs, as.integer(step_td[2]))
-          if (other_prev[curr2] == target_idx) {
-            t_td <- r_turn_cost_dir(all_r[target_idx] - all_r[curr2], all_c[target_idx] - all_c[curr2], 2L)
-            dir_code[target_idx] <- as.integer(t_td[2])
-          }
-          prev_bwd <- curr2
-          curr2 <- other_prev[curr2]
-          guard <- guard + 1L
-        }
-        path_ids <- all_ids[bwd_nodes]
-        path_dirs <- vapply(bwd_dirs, r_dir_name, character(1))
-        shortest_path <- c(start_id, path_ids, target_id)
-        target_dir <- r_dir_name(dir_code[target_idx])
-      } else {
-        # Standard middle meeting node
-        m_prev <- prev_idx[middle_idx]
-        if (m_prev > 0L) {
-          m_td <- r_turn_cost_dir(all_r[middle_idx] - all_r[m_prev], all_c[middle_idx] - all_c[m_prev], dir_code[m_prev])
-          dir_code[middle_idx] <- as.integer(m_td[2])
-        }
-        fwd_nodes <- integer(0)
-        fwd_dirs <- integer(0)
-        curr <- prev_idx[middle_idx]
-        guard <- 0L
-        while (curr > 0L && curr != start_idx && guard < n_cells) {
-          fwd_nodes <- c(curr, fwd_nodes)
-          fwd_dirs <- c(dir_code[curr], fwd_dirs)
-          curr <- prev_idx[curr]
-          guard <- guard + 1L
-        }
-        fwd_nodes <- c(fwd_nodes, middle_idx)
-        fwd_dirs <- c(fwd_dirs, dir_code[middle_idx])
-
-        bwd_nodes <- integer(0)
-        bwd_dirs <- integer(0)
-        prev_bwd <- middle_idx
-        curr2 <- other_prev[middle_idx]
-        if (curr2 == target_idx) {
-          t_td <- r_turn_cost_dir(all_r[target_idx] - all_r[middle_idx], all_c[target_idx] - all_c[middle_idx], 2L)
-          dir_code[target_idx] <- as.integer(t_td[2])
-        }
-        guard <- 0L
-        while (curr2 > 0L && curr2 != target_idx && guard < n_cells) {
-          step_td <- r_turn_cost_dir(all_r[curr2] - all_r[prev_bwd], all_c[curr2] - all_c[prev_bwd], 2L)
-          bwd_nodes <- c(bwd_nodes, curr2)
-          bwd_dirs <- c(bwd_dirs, as.integer(step_td[2]))
-          if (other_prev[curr2] == target_idx) {
-            t_td <- r_turn_cost_dir(all_r[target_idx] - all_r[curr2], all_c[target_idx] - all_c[curr2], 2L)
-            dir_code[target_idx] <- as.integer(t_td[2])
-          }
-          prev_bwd <- curr2
-          curr2 <- other_prev[curr2]
-          guard <- guard + 1L
-        }
-
-        mid_all <- c(fwd_nodes, bwd_nodes)
-        mid_dirs <- c(fwd_dirs, bwd_dirs)
-        path_ids <- all_ids[mid_all]
-        path_dirs <- vapply(mid_dirs, r_dir_name, character(1))
-        shortest_path <- c(start_id, path_ids, target_id)
-        target_dir <- r_dir_name(dir_code[target_idx])
-      }
-      total_bi <- dist_vec[middle_idx] + other_dist[middle_idx]
-      if (is.finite(total_bi)) cost_val <- total_bi
-    } else {
-      mid_nodes <- integer(0)
-      mid_dirs <- integer(0)
-      curr <- prev_idx[target_idx]
-      guard <- 0L
-      while (curr > 0L && curr != start_idx && guard < n_cells) {
-        mid_nodes <- c(curr, mid_nodes)
-        mid_dirs <- c(dir_code[curr], mid_dirs)
-        curr <- prev_idx[curr]
-        guard <- guard + 1L
-      }
-      path_ids <- all_ids[mid_nodes]
-      path_dirs <- vapply(mid_dirs, r_dir_name, character(1))
-      shortest_path <- c(start_id, path_ids, target_id)
-      target_dir <- r_dir_name(dir_code[target_idx])
-
-      if (algorithm %in% c("dijkstra", "astar")) {
-        if (is.finite(dist_vec[target_idx])) cost_val <- dist_vec[target_idx]
-      }
+  if (target_reached && length(path_cells) > 0L) {
+    shortest_path <- all_ids[path_cells]
+    if (length(path_cells) > 2L) {
+      path_ids <- all_ids[path_cells[2:(length(path_cells) - 1L)]]
+    }
+    pm <- r_path_step_dirs_and_cost(path_cells, all_r, all_c,
+                                    init_dir = init_dir, weighted = !is_unweighted)
+    path_dirs <- pm$path_dirs
+    target_dir <- pm$target_dir
+    actual_cost <- pm$actual_cost
+    if (!is_unweighted) {
+      cost_val <- actual_cost
     }
   }
 
   elapsed_ms <- round((proc.time()[3] - t0) * 1000, 2)
-  steps_count <- if (target_reached) length(path_ids) + 1L else NULL
+  steps_count <- if (target_reached) length(path_cells) - 1L else NULL
 
   list(
     success = target_reached,
@@ -641,87 +743,13 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
     target_dir = target_dir,
     middle_node = if (!is.na(middle_idx)) all_ids[middle_idx] else "",
     cost = cost_val,
+    actual_cost = actual_cost,
+    nodes_discovered = as.integer(discovered_count),
     nodes_visited_count = length(unique(visited_order)),
+    nodes_expanded = as.integer(expanded_count),
+    frontier_remaining = as.integer(frontier_remaining),
+    peak_frontier = as.integer(peak_frontier),
     path_length = steps_count,
     elapsed_ms = elapsed_ms
-  )
-}
-
-#' Solve single or two-phase (Bomb/Object) pathfinding completely in R
-r_solve_board <- function(algorithm, heuristic = "manhattanDistance",
-                          rows, cols, start_id, target_id, object_id = NULL,
-                          walls = character(0), weights = character(0)) {
-  has_object <- !is.null(object_id) && nzchar(object_id) && algorithm != "bidirectional"
-  is_unweighted <- algorithm %in% c("bfs", "dfs")
-  search_type <- if (is_unweighted) "unweighted" else "weighted"
-
-  if (!has_object) {
-    res <- r_pathfind(algorithm, heuristic, rows, cols, start_id, target_id, walls, weights)
-    return(list(
-      has_object = FALSE,
-      search_type = search_type,
-      bidirectional = (algorithm == "bidirectional"),
-      success = res$success,
-      phase1 = list(
-        visited = res$visited_order,
-        path_ids = res$path_ids,
-        path_dirs = res$path_dirs,
-        target_dir = res$target_dir
-      ),
-      phase2 = NULL,
-      nodes_visited = res$nodes_visited_count,
-      path_steps = res$path_length,
-      cost = res$cost,
-      elapsed_ms = res$elapsed_ms
-    ))
-  }
-
-  # Phase 1: Start -> Bomb (Object)
-  p1 <- r_pathfind(algorithm, heuristic, rows, cols, start_id, object_id, walls, weights)
-  if (!p1$success) {
-    return(list(
-      has_object = TRUE,
-      search_type = search_type,
-      bidirectional = FALSE,
-      success = FALSE,
-      phase1 = list(
-        visited = p1$visited_order,
-        path_ids = character(0),
-        path_dirs = character(0),
-        target_dir = ""
-      ),
-      phase2 = NULL,
-      nodes_visited = p1$nodes_visited_count,
-      path_steps = NULL,
-      cost = NULL,
-      elapsed_ms = p1$elapsed_ms
-    ))
-  }
-
-  # Phase 2: Bomb (Object) -> Target
-  p2 <- r_pathfind(algorithm, heuristic, rows, cols, object_id, target_id, walls, weights)
-  total_ms <- round(p1$elapsed_ms + p2$elapsed_ms, 2)
-
-  list(
-    has_object = TRUE,
-    search_type = search_type,
-    bidirectional = FALSE,
-    success = p2$success,
-    phase1 = list(
-      visited = p1$visited_order,
-      path_ids = p1$path_ids,
-      path_dirs = p1$path_dirs,
-      target_dir = p1$target_dir
-    ),
-    phase2 = list(
-      visited = p2$visited_order,
-      path_ids = p2$path_ids,
-      path_dirs = p2$path_dirs,
-      target_dir = p2$target_dir
-    ),
-    nodes_visited = length(unique(c(p1$visited_order, p2$visited_order))),
-    path_steps = if (p2$success) length(p1$path_ids) + 1L + length(p2$path_ids) + 1L else NULL,
-    cost = NULL,
-    elapsed_ms = total_ms
   )
 }

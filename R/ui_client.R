@@ -1,7 +1,7 @@
 # ==============================================================================
 # Pathfinding Visualizer (Pure R Shiny): Optimized Client Bridge & Animator
 # Zero drag flood, single-bind dropdown handlers, fast-drag special nodes,
-# compact string payloads, and 60fps rAF wave batching on Fast speed.
+# compact string payloads, viewport-aware grid fill, and rAF wave batching.
 # ==============================================================================
 
 pv_build_client_script <- function() {
@@ -12,7 +12,6 @@ pv_build_client_script <- function() {
     this.width = 0;
     this.start = null;
     this.target = null;
-    this.object = null;
     this.nodes = {};
     this.mouseDown = false;
     this.dragSpecial = null;
@@ -20,12 +19,9 @@ pv_build_client_script <- function() {
     this.algoDone = false;
     this.currentAlgorithm = null;
     this.currentHeuristic = null;
-    this.numberOfObjects = 0;
-    this.isObject = false;
     this.buttonsOn = true;
     this.speed = 'fast';
     this.animTimer = null;
-    this.animRaf = null;
     this.redoPending = false;
     this.redoQueued = false;
     this.redoRaf = null;
@@ -61,27 +57,41 @@ pv_build_client_script <- function() {
       clearTimeout(board.animTimer);
       board.animTimer = null;
     }
-    if (board.animRaf) {
-      cancelAnimationFrame(board.animRaf);
-      board.animRaf = null;
-    }
   }
 
   BoardClient.prototype.computeDimensions = function() {
-    var navbarHeight = $('#navbarDiv').height() || 83;
-    var textHeight = ($('#mainText').height() || 45) + ($('#statusBar').height() || 60);
-    var h = Math.floor(($(window).height() - navbarHeight - textHeight) / 28);
-    var w = Math.floor($(window).width() / 25);
-    this.height = Math.max(h, 10);
-    this.width = Math.max(w, 18);
+    var statusEl = document.getElementById('statusBar');
+    var boardTop = statusEl ? Math.ceil(statusEl.getBoundingClientRect().bottom) : 0;
+    if (boardTop < 80) {
+      var navbarHeight = $('#navbarDiv').outerHeight(true) || 83;
+      var textHeight = ($('#mainText').outerHeight(true) || 45) + ($('#statusBar').outerHeight(true) || 60);
+      boardTop = navbarHeight + textHeight;
+    }
+    var winH = window.innerHeight || $(window).height();
+    var winW = window.innerWidth || $(window).width();
+    var availH = Math.max(250, winH - boardTop - 2);
+    var availW = Math.max(450, winW - 10);
+    var h = Math.max(10, Math.floor(availH / 25));
+    var w = Math.max(18, Math.floor(availW / 25));
+    this.height = h;
+    this.width = w;
+    document.documentElement.style.setProperty('--pv-cell-h', (availH / h).toFixed(2) + 'px');
+    document.documentElement.style.setProperty('--pv-cell-w', (availW / w).toFixed(2) + 'px');
+  };
+
+  BoardClient.prototype.syncGridToWindow = function() {
+    var oldH = this.height;
+    var oldW = this.width;
+    this.computeDimensions();
+    if (this.height !== oldH || this.width !== oldW) {
+      clearAllTimers();
+      this.createGrid();
+    }
   };
 
   BoardClient.prototype.createGrid = function() {
     this.computeDimensions();
     this.nodes = {};
-    this.object = null;
-    this.numberOfObjects = 0;
-    this.isObject = false;
     this.algoDone = false;
 
     var startRow = Math.floor(this.height / 2);
@@ -101,7 +111,7 @@ pv_build_client_script <- function() {
           cls = 'target';
           this.target = id;
         }
-        this.nodes[id] = { id: id, status: cls, weight: 0 };
+        this.nodes[id] = { id: id, status: cls };
         rowHTML += '<td id=\"' + id + '\" class=\"' + cls + '\"></td>';
       }
       tableHTML += rowHTML + '</tr>';
@@ -123,12 +133,11 @@ pv_build_client_script <- function() {
         e.preventDefault();
         if (!self.buttonsOn) return;
         self.mouseDown = true;
-        if (node.status === 'start' || node.status === 'target' || node.status === 'object') {
+        if (node.status === 'start' || node.status === 'target') {
           self.dragSpecial = {
             kind: node.status,
             currentId: id,
-            underStatus: 'unvisited',
-            underWeight: 0
+            underStatus: 'unvisited'
           };
         } else {
           self.dragSpecial = null;
@@ -156,7 +165,7 @@ pv_build_client_script <- function() {
   BoardClient.prototype.moveSpecialNode = function(targetNode) {
     if (!this.dragSpecial) return;
     if (targetNode.id === this.dragSpecial.currentId) return;
-    if (targetNode.status === 'start' || targetNode.status === 'target' || targetNode.status === 'object') return;
+    if (targetNode.status === 'start' || targetNode.status === 'target') return;
 
     invalidateStats();
 
@@ -164,24 +173,19 @@ pv_build_client_script <- function() {
     var prevNode = this.nodes[prevId];
     if (prevNode) {
       var restoredStatus = this.dragSpecial.underStatus || 'unvisited';
-      var restoredWeight = this.dragSpecial.underWeight === 15 ? 15 : 0;
       prevNode.status = restoredStatus;
-      prevNode.weight = restoredWeight;
-      setNodeClass(prevId, restoredWeight === 15 ? 'unvisited weight' : restoredStatus);
+      setNodeClass(prevId, restoredStatus);
     }
 
     this.dragSpecial.underStatus = targetNode.status;
-    this.dragSpecial.underWeight = targetNode.weight;
     this.dragSpecial.currentId = targetNode.id;
 
     var kind = this.dragSpecial.kind;
     targetNode.status = kind;
-    targetNode.weight = 0;
     setNodeClass(targetNode.id, kind);
 
     if (kind === 'start') this.start = targetNode.id;
     else if (kind === 'target') this.target = targetNode.id;
-    else if (kind === 'object') this.object = targetNode.id;
 
     if (this.algoDone) {
       this.requestRedo();
@@ -191,19 +195,11 @@ pv_build_client_script <- function() {
   BoardClient.prototype.changeNormalNode = function(currentNode) {
     invalidateStats();
     var el = document.getElementById(currentNode.id);
-    var relevant = ['start', 'target', 'object'];
-    var unweighted = ['dfs', 'bfs'];
+    var relevant = ['start', 'target'];
     if (!this.keyDown) {
       if (relevant.indexOf(currentNode.status) === -1) {
         el.className = currentNode.status !== 'wall' ? 'wall' : 'unvisited';
         currentNode.status = el.className !== 'wall' ? 'unvisited' : 'wall';
-        currentNode.weight = 0;
-      }
-    } else if (this.keyDown === 87 && unweighted.indexOf(this.currentAlgorithm) === -1) {
-      if (relevant.indexOf(currentNode.status) === -1) {
-        el.className = currentNode.weight !== 15 ? 'unvisited weight' : 'unvisited';
-        currentNode.weight = el.className !== 'unvisited weight' ? 0 : 15;
-        currentNode.status = 'unvisited';
       }
     }
   };
@@ -219,23 +215,15 @@ pv_build_client_script <- function() {
         this.nodes[this.target].status = 'target';
         setNodeClass(this.target, 'target');
       }
-      if (this.numberOfObjects && this.object && this.nodes[this.object]) {
-        this.nodes[this.object].status = 'object';
-        setNodeClass(this.object, 'object');
-      }
     }
     if (clickedButton) this.algoDone = false;
     var self = this;
     Object.keys(this.nodes).forEach(function(id) {
       var node = self.nodes[id];
-      var el = document.getElementById(id);
-      var keep = ['wall', 'start', 'target', 'object'];
-      if ((keep.indexOf(node.status) === -1 || (el && el.className === 'visitedobject')) && node.weight !== 15) {
+      var keep = ['wall', 'start', 'target'];
+      if (keep.indexOf(node.status) === -1) {
         node.status = 'unvisited';
-        if (el) el.className = 'unvisited';
-      } else if (node.weight === 15) {
-        node.status = 'unvisited';
-        if (el) el.className = 'unvisited weight';
+        setNodeClass(id, 'unvisited');
       }
     });
   };
@@ -246,34 +234,23 @@ pv_build_client_script <- function() {
     var self = this;
     Object.keys(this.nodes).forEach(function(id) {
       var node = self.nodes[id];
-      if (node.status === 'wall' || node.weight === 15) {
+      if (node.status === 'wall') {
         node.status = 'unvisited';
-        node.weight = 0;
         setNodeClass(id, 'unvisited');
       }
     });
-  };
-
-  BoardClient.prototype.clearWeights = function() {
-    var changed = false;
-    var self = this;
-    Object.keys(this.nodes).forEach(function(id) {
-      var node = self.nodes[id];
-      if (node.weight === 15) {
-        node.status = 'unvisited';
-        node.weight = 0;
-        setNodeClass(id, 'unvisited');
-        changed = true;
-      }
-    });
-    if (changed) invalidateStats();
   };
 
   BoardClient.prototype.clearBoard = function() {
     invalidateStats();
     clearAllTimers();
-    $('#startButtonAddObject').html('<a href=\"#\">Add Bomb</a>');
+    var oldH = this.height;
+    var oldW = this.width;
     this.computeDimensions();
+    if (this.height !== oldH || this.width !== oldW) {
+      this.createGrid();
+      return;
+    }
     var startRow = Math.floor(this.height / 2);
     var startId = startRow + '-' + Math.floor(this.width / 4);
     var targetId = startRow + '-' + Math.floor(3 * this.width / 4);
@@ -290,13 +267,9 @@ pv_build_client_script <- function() {
         node.status = 'unvisited';
         setNodeClass(id, 'unvisited');
       }
-      node.weight = 0;
     });
     this.start = startId;
     this.target = targetId;
-    this.object = null;
-    this.numberOfObjects = 0;
-    this.isObject = false;
     this.algoDone = false;
     this.mouseDown = false;
     this.dragSpecial = null;
@@ -307,8 +280,8 @@ pv_build_client_script <- function() {
     var ids = [
       'adjustFast', 'adjustAverage', 'adjustSlow',
       'startButtonClearPath', 'startButtonClearWalls', 'startButtonClearBoard',
-      'startButtonAddObject', 'startButtonCreateMazeOne', 'startButtonCreateMazeTwo',
-      'startButtonCreateMazeThree', 'startButtonCreateMazeFour', 'startButtonCreateMazeWeights',
+      'startButtonCreateMazeOne', 'startButtonCreateMazeTwo',
+      'startButtonCreateMazeThree', 'startButtonCreateMazeFour',
       'startStairDemonstration', 'startButtonDFS', 'startButtonBFS', 'startButtonDijkstra',
       'startButtonAStar', 'startButtonGreedy', 'startButtonAStar2', 'startButtonAStar3',
       'startButtonBidirectional'
@@ -316,15 +289,7 @@ pv_build_client_script <- function() {
     ids.forEach(function(id) {
       var el = document.getElementById(id);
       if (!el) return;
-      if (enabled) {
-        if (id === 'startButtonAddObject' && board.currentAlgorithm === 'bidirectional') {
-          el.className = 'navbar-inverse navbar-nav disabledA';
-        } else {
-          el.className = 'navbar-inverse navbar-nav';
-        }
-      } else {
-        el.className = 'navbar-inverse navbar-nav disabledA';
-      }
+      el.className = enabled ? 'navbar-inverse navbar-nav' : 'navbar-inverse navbar-nav disabledA';
     });
     var btn = document.getElementById('actualStartButton');
     if (btn) {
@@ -334,12 +299,10 @@ pv_build_client_script <- function() {
 
   BoardClient.prototype.snapshotPayload = function(extra) {
     var walls = [];
-    var weights = [];
     var self = this;
     Object.keys(this.nodes).forEach(function(id) {
       var n = self.nodes[id];
       if (n.status === 'wall') walls.push(id);
-      else if (n.weight === 15) weights.push(id);
     });
     var payload = {
       algorithm: this.currentAlgorithm,
@@ -348,9 +311,7 @@ pv_build_client_script <- function() {
       cols: this.width,
       start: this.start,
       target: this.target,
-      object: this.numberOfObjects ? this.object : '',
       walls_str: walls.join(','),
-      weights_str: weights.join(','),
       nonce: Date.now() + Math.random()
     };
     if (extra) {
@@ -377,37 +338,20 @@ pv_build_client_script <- function() {
     });
   };
 
-  BoardClient.prototype.updateAlgorithmUI = function(algo, heuristic, btnText, descHtml) {
+  BoardClient.prototype.updateAlgorithmUI = function(algo, heuristic, btnText, descHtml, metaTitle) {
     this.currentAlgorithm = algo;
     this.currentHeuristic = heuristic || null;
     $('#startButtonStart').html('<button id=\"actualStartButton\" class=\"btn btn-default navbar-btn\" type=\"button\">' + btnText + '</button>');
-    $('#algorithmDescriptor').html(descHtml);
+    $('#algorithmDescriptor').html(descHtml).attr('title', metaTitle || '');
 
-    var isUnweighted = (algo === 'bfs' || algo === 'dfs');
-    if (isUnweighted) {
-      this.clearWeights();
-      $('#weightLegend').addClass('strikethrough');
+    if (algo === 'bfs' || algo === 'dfs') {
       $('#mainGrid').addClass('pv-unweighted');
     } else {
-      $('#weightLegend').removeClass('strikethrough');
       $('#mainGrid').removeClass('pv-unweighted');
     }
 
     if (algo === 'bidirectional') {
-      if (this.numberOfObjects && this.object) {
-        $('#startButtonAddObject').html('<a href=\"#\">Add Bomb</a>');
-        setNodeClass(this.object, 'unvisited');
-        if (this.nodes[this.object]) this.nodes[this.object].status = 'unvisited';
-        this.object = null;
-        this.numberOfObjects = 0;
-        this.isObject = false;
-      }
-      $('#bombLegend').addClass('strikethrough');
-      $('#startButtonAddObject').addClass('disabledA');
       this.clearPath(true);
-    } else {
-      $('#bombLegend').removeClass('strikethrough');
-      if (this.buttonsOn) $('#startButtonAddObject').removeClass('disabledA');
     }
   };
 
@@ -428,16 +372,12 @@ pv_build_client_script <- function() {
   function animateResult(res) {
     clearAllTimers();
     var speedMs = board.speed === 'fast' ? 0 : (board.speed === 'average' ? 100 : 500);
-    var relevant = ['start', 'target', 'object', 'visitedStartNodeBlue', 'visitedStartNodePurple', 'visitedObjectNode', 'visitedTargetNodePurple', 'visitedTargetNodeBlue'];
-    var hasObj = !!res.has_object;
+    var relevant = ['start', 'target', 'visitedStartNodeBlue', 'visitedStartNodePurple', 'visitedTargetNodeBlue', 'visitedTargetNodePurple'];
     var searchType = res.search_type || 'weighted';
     var isBidir = !!res.bidirectional;
-    var p1Vis = res.phase1 ? asArr(res.phase1.visited) : [];
-    var p1Path = res.phase1 ? asArr(res.phase1.path_ids) : [];
-    var p1Dirs = res.phase1 ? asArr(res.phase1.path_dirs) : [];
-    var p2Vis = res.phase2 ? asArr(res.phase2.visited) : [];
-    var p2Path = res.phase2 ? asArr(res.phase2.path_ids) : [];
-    var p2Dirs = res.phase2 ? asArr(res.phase2.path_dirs) : [];
+    var vis = asArr(res.visited);
+    var path = asArr(res.path_ids);
+    var dirs = asArr(res.path_dirs);
 
     function runShortestPath(pathItems, targetDir, doneCb) {
       var list = pathItems || [];
@@ -453,18 +393,13 @@ pv_build_client_script <- function() {
         if (idx === 0) setNodeClass(board.start, 'startTransparent');
         if (idx > 0 && idx <= list.length) {
           var prevItem = list[idx - 1];
-          if (prevItem.id === 'OBJECT_NODE') {
-            setNodeClass(board.object, 'objectTransparent');
-          } else if (prevItem.id !== board.start && prevItem.id !== board.target) {
-            var prevW = board.nodes[prevItem.id] && board.nodes[prevItem.id].weight === 15;
-            setNodeClass(prevItem.id, prevW ? 'shortest-path weight' : 'shortest-path');
+          if (prevItem.id !== board.start && prevItem.id !== board.target) {
+            setNodeClass(prevItem.id, 'shortest-path');
           }
         }
         if (idx < list.length) {
           var cur = list[idx];
-          if (cur.id === 'OBJECT_NODE') {
-            setNodeClass(board.object, 'objectTransparent');
-          } else if (cur.id !== board.start && cur.id !== board.target) {
+          if (cur.id !== board.start && cur.id !== board.target) {
             setNodeClass(cur.id, dirClass(cur.dir, searchType, false));
           }
           idx++;
@@ -477,30 +412,12 @@ pv_build_client_script <- function() {
       board.animTimer = setTimeout(stepPath, stepDelay);
     }
 
-    function combineBombPath() {
-      var items = [];
-      for (var i = 0; i < p1Path.length; i++) {
-        items.push({ id: p1Path[i], dir: p1Dirs[i] || '' });
-      }
-      if (hasObj) {
-        items.push({ id: 'OBJECT_NODE', dir: res.phase1 ? res.phase1.target_dir : '' });
-      }
-      for (var j = 0; j < p2Path.length; j++) {
-        items.push({ id: p2Path[j], dir: p2Dirs[j] || '' });
-      }
-      return items;
-    }
-
-    function paintVisitedSlice(v, startIdx, endIdx, isObjPhase) {
+    function paintVisitedSlice(v, startIdx, endIdx) {
       for (var j = startIdx; j < endIdx; j++) {
         if (j === 0) {
-          if (isObjPhase) {
-            setNodeClass(board.start, 'visitedStartNodePurple');
-          } else {
-            var sEl = document.getElementById(board.start);
-            if (!sEl || sEl.className !== 'visitedStartNodePurple') {
-              setNodeClass(board.start, 'visitedStartNodeBlue');
-            }
+          var sEl = document.getElementById(board.start);
+          if (!sEl || sEl.className !== 'visitedStartNodePurple') {
+            setNodeClass(board.start, 'visitedStartNodeBlue');
           }
           if (isBidir) setNodeClass(board.target, 'visitedTargetNodeBlue');
         }
@@ -509,21 +426,19 @@ pv_build_client_script <- function() {
           var prevId = v[prevIdx];
           var prevEl = document.getElementById(prevId);
           if (prevEl && relevant.indexOf(prevEl.className) === -1) {
-            var pw = board.nodes[prevId] && board.nodes[prevId].weight === 15;
-            prevEl.className = isObjPhase ? (pw ? 'visitedobject weight' : 'visitedobject') : (pw ? 'visited weight' : 'visited');
+            prevEl.className = 'visited';
           }
         }
         var curId = v[j];
         var curEl = document.getElementById(curId);
         var isLast = (j === endIdx - 1) && !(isBidir && j === v.length - 1);
         if (curEl && relevant.indexOf(curEl.className) === -1) {
-          var cw = board.nodes[curId] && board.nodes[curId].weight === 15;
-          curEl.className = isLast ? 'current' : (isObjPhase ? (cw ? 'visitedobject weight' : 'visitedobject') : (cw ? 'visited weight' : 'visited'));
+          curEl.className = isLast ? 'current' : 'visited';
         }
       }
     }
 
-    function runVisited(visList, isObjPhase, onComplete) {
+    function runVisited(visList, onComplete) {
       var v = visList || [];
       if (v.length === 0) {
         onComplete();
@@ -535,112 +450,60 @@ pv_build_client_script <- function() {
           var tailId = v[v.length - 1];
           var tailEl = document.getElementById(tailId);
           if (tailEl && relevant.indexOf(tailEl.className) === -1 && tailEl.className === 'current') {
-            var tw = board.nodes[tailId] && board.nodes[tailId].weight === 15;
-            tailEl.className = isObjPhase ? (tw ? 'visitedobject weight' : 'visitedobject') : (tw ? 'visited weight' : 'visited');
+            tailEl.className = 'visited';
           }
           onComplete();
           return;
         }
-        paintVisitedSlice(v, i, i + 1, isObjPhase);
+        paintVisitedSlice(v, i, i + 1);
         i++;
         board.animTimer = setTimeout(step, speedMs);
       }
       board.animTimer = setTimeout(step, speedMs);
     }
 
-    if (hasObj) {
-      runVisited(p1Vis, true, function() {
-        if (!res.phase2) {
-          setNodeClass(board.start, 'startTransparent');
-          setNodeClass(board.object, 'objectTransparent');
-          board.setButtonsEnabled(true);
-          return;
-        }
-        setNodeClass(board.object, 'visitedObjectNode');
-        runVisited(p2Vis, false, function() {
-          if (!res.success) {
-            setNodeClass(board.start, 'startTransparent');
-            setNodeClass(board.object, 'visitedObjectNode');
-            board.setButtonsEnabled(true);
-            return;
-          }
-          setNodeClass(board.target, 'visitedTargetNodeBlue');
-          runShortestPath(combineBombPath(), res.phase2.target_dir, function() {
-            board.setButtonsEnabled(true);
-          });
-        });
+    runVisited(vis, function() {
+      if (!res.success) {
+        setNodeClass(board.start, 'startTransparent');
+        board.setButtonsEnabled(true);
+        return;
+      }
+      var tEl = document.getElementById(board.target);
+      if (!tEl || tEl.className !== 'visitedTargetNodeBlue') {
+        setNodeClass(board.target, 'visitedTargetNodeBlue');
+      }
+      var items = [];
+      for (var k = 0; k < path.length; k++) {
+        items.push({ id: path[k], dir: dirs[k] || '' });
+      }
+      runShortestPath(items, res.target_dir || '', function() {
+        board.setButtonsEnabled(true);
       });
-    } else {
-      runVisited(p1Vis, false, function() {
-        if (!res.success) {
-          setNodeClass(board.start, 'startTransparent');
-          board.setButtonsEnabled(true);
-          return;
-        }
-        var tEl = document.getElementById(board.target);
-        if (!tEl || tEl.className !== 'visitedTargetNodeBlue') {
-          setNodeClass(board.target, 'visitedTargetNodeBlue');
-        }
-        var items = [];
-        for (var k = 0; k < p1Path.length; k++) {
-          items.push({ id: p1Path[k], dir: p1Dirs[k] || '' });
-        }
-        runShortestPath(items, res.phase1 ? res.phase1.target_dir : '', function() {
-          board.setButtonsEnabled(true);
-        });
-      });
-    }
+    });
   }
 
   function renderInstantResult(res) {
     clearAllTimers();
     board.clearPath(false);
-    var hasObj = !!res.has_object;
     var searchType = res.search_type || 'weighted';
-    var p1Vis = res.phase1 ? asArr(res.phase1.visited) : [];
-    var p1Path = res.phase1 ? asArr(res.phase1.path_ids) : [];
-    var p2Vis = res.phase2 ? asArr(res.phase2.visited) : [];
-    var p2Path = res.phase2 ? asArr(res.phase2.path_ids) : [];
+    var vis = asArr(res.visited);
+    var path = asArr(res.path_ids);
     var skipSet = {};
     skipSet[board.start] = true;
     skipSet[board.target] = true;
-    if (board.object) skipSet[board.object] = true;
 
-    function paintInstantVisited(list, isObjPhase) {
-      for (var i = 0; i < list.length; i++) {
-        var id = list[i];
-        if (skipSet[id]) continue;
-        var w = board.nodes[id] && board.nodes[id].weight === 15;
-        setNodeClass(id, isObjPhase ? (w ? 'instantvisitedobject weight' : 'instantvisitedobject') : (w ? 'instantvisited weight' : 'instantvisited'));
-      }
+    for (var i = 0; i < vis.length; i++) {
+      var id = vis[i];
+      if (skipSet[id]) continue;
+      setNodeClass(id, 'instantvisited');
     }
-
-    function paintInstantPath(ids) {
-      for (var i = 0; i < ids.length; i++) {
-        var id = ids[i];
-        if (skipSet[id]) continue;
-        var w = board.nodes[id] && board.nodes[id].weight === 15;
-        setNodeClass(id, w ? 'instantshortest-path weight' : 'instantshortest-path');
+    if (res.success) {
+      for (var j = 0; j < path.length; j++) {
+        var pid = path[j];
+        if (skipSet[pid]) continue;
+        setNodeClass(pid, 'instantshortest-path');
       }
-    }
-
-    if (hasObj) {
-      paintInstantVisited(p1Vis, true);
-      if (res.phase2) {
-        paintInstantVisited(p2Vis, false);
-        if (res.success) {
-          paintInstantPath(p1Path);
-          paintInstantPath(p2Path);
-          setNodeClass(board.target, dirClass(res.phase2.target_dir, searchType, true));
-        }
-      }
-      setNodeClass(board.object, res.phase2 ? 'visitedObjectNode' : 'instantobjectTransparent');
-    } else {
-      paintInstantVisited(p1Vis, false);
-      if (res.success) {
-        paintInstantPath(p1Path);
-        setNodeClass(board.target, dirClass(res.phase1 ? res.phase1.target_dir : '', searchType, true));
-      }
+      setNodeClass(board.target, dirClass(res.target_dir || '', searchType, true));
     }
     setNodeClass(board.start, 'instantStartTransparent');
   }
@@ -648,18 +511,15 @@ pv_build_client_script <- function() {
   function renderMazeResult(res) {
     clearAllTimers();
     var cells = asArr(res.cells);
-    var cellType = res.cell_type || 'wall';
-    var cls = cellType === 'weight' ? 'unvisited weight' : 'wall';
+
+    function place(id) {
+      if (!board.nodes[id]) return;
+      board.nodes[id].status = 'wall';
+      setNodeClass(id, 'wall');
+    }
 
     if (!res.animate || cells.length === 0) {
-      for (var i = 0; i < cells.length; i++) {
-        var id = cells[i];
-        if (board.nodes[id]) {
-          board.nodes[id].status = cellType === 'weight' ? 'unvisited' : 'wall';
-          board.nodes[id].weight = cellType === 'weight' ? 15 : 0;
-          setNodeClass(id, cls);
-        }
-      }
+      for (var i = 0; i < cells.length; i++) place(cells[i]);
       return;
     }
 
@@ -671,12 +531,7 @@ pv_build_client_script <- function() {
         board.setButtonsEnabled(true);
         return;
       }
-      var cid = cells[idx];
-      if (board.nodes[cid]) {
-        board.nodes[cid].status = cellType === 'weight' ? 'unvisited' : 'wall';
-        board.nodes[cid].weight = cellType === 'weight' ? 15 : 0;
-        setNodeClass(cid, cls);
-      }
+      place(cells[idx]);
       idx++;
       board.animTimer = setTimeout(stepMaze, delay);
     }
@@ -718,6 +573,16 @@ pv_build_client_script <- function() {
   $(document).ready(function() {
     board.createGrid();
 
+    // Re-fit the grid once layout settles (fonts/CSS/Shiny) and on resize,
+    // so the board always fills the space below the status bar.
+    var resizeTimer = null;
+    $(window).on('resize', function() {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function() { board.syncGridToWindow(); }, 150);
+    });
+    $(window).on('load', function() { board.syncGridToWindow(); });
+    setTimeout(function() { board.syncGridToWindow(); }, 250);
+
     window.onkeydown = function(e) {
       board.keyDown = e.keyCode;
       if (e.key === 'Escape') setRunStatsMenuOpen(false);
@@ -739,42 +604,74 @@ pv_build_client_script <- function() {
     $('#startButtonDijkstra').on('click', function(e) {
       e.preventDefault();
       if (!board.buttonsOn) return;
-      board.updateAlgorithmUI('dijkstra', null, \"Visualize Dijkstra's!\", \"Dijkstra's Algorithm is <i><b>weighted</b></i> and <i><b>guarantees</b></i> the shortest path!\");
+      board.updateAlgorithmUI(
+        'dijkstra', null, \"Visualize Dijkstra's!\",
+        \"Dijkstra's Algorithm is <i><b>uninformed</b></i>, <i><b>weighted</b></i>, and <i><b>guarantees</b></i> the shortest path for non-negative weights!\",
+        'Complete (finite grid) | Optimal (non-negative turn costs) | 4-way orthogonal | Time: O((4V)^2) frontier scan | Space: O(4V)'
+      );
     });
     $('#startButtonAStar2').on('click', function(e) {
       e.preventDefault();
       if (!board.buttonsOn) return;
-      board.updateAlgorithmUI('astar', 'poweredManhattanDistance', 'Visualize A*!', 'A* Search is <i><b>weighted</b></i> and <i><b>guarantees</b></i> the shortest path!');
+      board.updateAlgorithmUI(
+        'astar', 'poweredManhattanDistance', 'Visualize A*!',
+        'A* Search is <i><b>informed</b></i>, <i><b>weighted</b></i>, and <i><b>guarantees</b></i> the shortest path under admissible Manhattan heuristic!',
+        'Complete (finite grid) | Optimal (admissible Manhattan h, non-negative turn costs) | 4-way orthogonal | Time: O((4V)^2) worst-case | Space: O(4V)'
+      );
     });
     $('#startButtonGreedy').on('click', function(e) {
       e.preventDefault();
       if (!board.buttonsOn) return;
-      board.updateAlgorithmUI('greedy', null, 'Visualize Greedy!', 'Greedy Best-first Search is <i><b>weighted</b></i> and <i><b>does not guarantee</b></i> the shortest path!');
+      board.updateAlgorithmUI(
+        'greedy', null, 'Visualize Greedy!',
+        'Greedy Best-first Search is <i><b>informed</b></i>, <i><b>weighted</b></i>, and <i><b>does not guarantee</b></i> the shortest path!',
+        'Complete (finite grid with closed set) | Not optimal | 4-way orthogonal | Time: O(V^2) worst-case | Space: O(V)'
+      );
     });
     $('#startButtonAStar').on('click', function(e) {
       e.preventDefault();
       if (!board.buttonsOn) return;
-      board.updateAlgorithmUI('CLA', 'manhattanDistance', 'Visualize Swarm!', 'Swarm Algorithm is <i><b>weighted</b></i> and <i><b>does not guarantee</b></i> the shortest path!');
+      board.updateAlgorithmUI(
+        'CLA', 'manhattanDistance', 'Visualize Swarm!',
+        'Swarm Algorithm is <i><b>informed</b></i>, <i><b>weighted</b></i>, and <i><b>does not guarantee</b></i> the shortest path!',
+        'Complete (finite grid with closed set) | Not optimal (inadmissible heuristic multiplier) | 4-way orthogonal | Time: O(V^2) worst-case | Space: O(V)'
+      );
     });
     $('#startButtonAStar3').on('click', function(e) {
       e.preventDefault();
       if (!board.buttonsOn) return;
-      board.updateAlgorithmUI('CLA', 'extraPoweredManhattanDistance', 'Visualize Convergent Swarm!', 'Convergent Swarm Algorithm is <i><b>weighted</b></i> and <i><b>does not guarantee</b></i> the shortest path!');
+      board.updateAlgorithmUI(
+        'CLA', 'extraPoweredManhattanDistance', 'Visualize Convergent Swarm!',
+        'Convergent Swarm Algorithm is <i><b>informed</b></i>, <i><b>weighted</b></i>, and <i><b>does not guarantee</b></i> the shortest path!',
+        'Complete (finite grid with closed set) | Not optimal (h^7 bias) | 4-way orthogonal | Time: O(V^2) worst-case | Space: O(V)'
+      );
     });
     $('#startButtonBidirectional').on('click', function(e) {
       e.preventDefault();
       if (!board.buttonsOn) return;
-      board.updateAlgorithmUI('bidirectional', 'manhattanDistance', 'Visualize Bidirectional Swarm!', 'Bidirectional Swarm Algorithm is <i><b>weighted</b></i> and <i><b>does not guarantee</b></i> the shortest path!');
+      board.updateAlgorithmUI(
+        'bidirectional', 'manhattanDistance', 'Visualize Bidirectional Swarm!',
+        'Bidirectional Swarm Algorithm is <i><b>informed</b></i>, <i><b>weighted</b></i>, and <i><b>does not guarantee</b></i> the shortest path!',
+        'Complete (finite connected grid) | Not optimal (dual Swarm frontiers) | 4-way orthogonal | Time: O(V^2) worst-case | Space: O(V)'
+      );
     });
     $('#startButtonBFS').on('click', function(e) {
       e.preventDefault();
       if (!board.buttonsOn) return;
-      board.updateAlgorithmUI('bfs', null, 'Visualize BFS!', 'Breath-first Search is <i><b>unweighted</b></i> and <i><b>guarantees</b></i> the shortest path!');
+      board.updateAlgorithmUI(
+        'bfs', null, 'Visualize BFS!',
+        'Breadth-first Search is <i><b>uninformed</b></i>, <i><b>unweighted</b></i>, and <i><b>guarantees</b></i> the shortest path by step count!',
+        'Complete (finite grid) | Optimal for unweighted step count | 4-way orthogonal | Time: O(V + E) | Space: O(V)'
+      );
     });
     $('#startButtonDFS').on('click', function(e) {
       e.preventDefault();
       if (!board.buttonsOn) return;
-      board.updateAlgorithmUI('dfs', null, 'Visualize DFS!', 'Depth-first Search is <i><b>unweighted</b></i> and <i><b>does not guarantee</b></i> the shortest path!');
+      board.updateAlgorithmUI(
+        'dfs', null, 'Visualize DFS!',
+        'Depth-first Search is <i><b>uninformed</b></i>, <i><b>unweighted</b></i>, and <i><b>does not guarantee</b></i> the shortest path!',
+        'Complete (finite grid) | Not optimal | 4-way orthogonal | Time: O(V + E) | Space: O(V)'
+      );
     });
 
     // Mazes & Patterns (single binding on <li>)
@@ -789,7 +686,6 @@ pv_build_client_script <- function() {
           cols: board.width,
           start: board.start,
           target: board.target,
-          object: board.numberOfObjects ? board.object : '',
           nonce: Date.now() + Math.random()
         }, { priority: 'event' });
       }
@@ -798,40 +694,7 @@ pv_build_client_script <- function() {
     $('#startButtonCreateMazeThree').on('click', function(e) { e.preventDefault(); triggerMaze('recursive_division_vertical'); });
     $('#startButtonCreateMazeFour').on('click', function(e) { e.preventDefault(); triggerMaze('recursive_division_horizontal'); });
     $('#startButtonCreateMazeOne').on('click', function(e) { e.preventDefault(); triggerMaze('random_wall'); });
-    $('#startButtonCreateMazeWeights').on('click', function(e) { e.preventDefault(); triggerMaze('random_weight'); });
     $('#startStairDemonstration').on('click', function(e) { e.preventDefault(); triggerMaze('stair'); });
-
-    // Add / Remove Bomb
-    $('#startButtonAddObject').on('click', function(e) {
-      e.preventDefault();
-      if (!board.buttonsOn || board.currentAlgorithm === 'bidirectional') return;
-      invalidateStats();
-      if (!board.numberOfObjects) {
-        var r = Math.floor(board.height / 2);
-        var c = Math.floor(2 * board.width / 4);
-        var objId = r + '-' + c;
-        if (objId !== board.start && objId !== board.target && board.nodes[objId]) {
-          $('#startButtonAddObject').html('<a href=\"#\">Remove Bomb</a>');
-          board.clearPath(true);
-          board.object = objId;
-          board.numberOfObjects = 1;
-          board.nodes[objId].status = 'object';
-          board.nodes[objId].weight = 0;
-          setNodeClass(objId, 'object');
-        }
-      } else {
-        var oldId = board.object;
-        $('#startButtonAddObject').html('<a href=\"#\">Add Bomb</a>');
-        if (oldId && board.nodes[oldId]) {
-          board.nodes[oldId].status = 'unvisited';
-          setNodeClass(oldId, 'unvisited');
-        }
-        board.object = null;
-        board.numberOfObjects = 0;
-        board.isObject = false;
-        board.clearPath(true);
-      }
-    });
 
     // Visualize Button
     $('#startButtonStart').on('click', function(e) {

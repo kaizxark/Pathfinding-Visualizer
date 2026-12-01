@@ -4,19 +4,23 @@
 # ==============================================================================
 
 pv_algo_labels <- function(algorithm, heuristic = "") {
-  if (identical(algorithm, "bfs")) return(list(label = "Breadth-first Search", short = "BFS"))
-  if (identical(algorithm, "dfs")) return(list(label = "Depth-first Search", short = "DFS"))
-  if (identical(algorithm, "dijkstra")) return(list(label = "Dijkstra's Algorithm", short = "Dijkstra"))
-  if (identical(algorithm, "astar")) return(list(label = "A* Search", short = "A*"))
-  if (identical(algorithm, "greedy")) return(list(label = "Greedy Best-first Search", short = "Greedy"))
+  if (exists("pv_get_algorithm_meta")) {
+    m <- pv_get_algorithm_meta(algorithm, heuristic)
+    return(list(label = m$name, short = m$short, meta = m))
+  }
+  if (identical(algorithm, "bfs")) return(list(label = "Breadth-first Search", short = "BFS", meta = NULL))
+  if (identical(algorithm, "dfs")) return(list(label = "Depth-first Search", short = "DFS", meta = NULL))
+  if (identical(algorithm, "dijkstra")) return(list(label = "Dijkstra's Algorithm", short = "Dijkstra", meta = NULL))
+  if (identical(algorithm, "astar")) return(list(label = "A* Search", short = "A*", meta = NULL))
+  if (identical(algorithm, "greedy")) return(list(label = "Greedy Best-first Search", short = "Greedy", meta = NULL))
   if (identical(algorithm, "CLA")) {
     if (identical(heuristic, "extraPoweredManhattanDistance")) {
-      return(list(label = "Convergent Swarm", short = "Convergent Swarm"))
+      return(list(label = "Convergent Swarm", short = "Convergent Swarm", meta = NULL))
     }
-    return(list(label = "Swarm Algorithm", short = "Swarm"))
+    return(list(label = "Swarm Algorithm", short = "Swarm", meta = NULL))
   }
-  if (identical(algorithm, "bidirectional")) return(list(label = "Bidirectional Swarm", short = "Bidirectional"))
-  list(label = as.character(algorithm), short = as.character(algorithm))
+  if (identical(algorithm, "bidirectional")) return(list(label = "Bidirectional Swarm", short = "Bidirectional", meta = NULL))
+  list(label = as.character(algorithm), short = as.character(algorithm), meta = NULL)
 }
 
 pv_fmt_num <- function(v) {
@@ -50,13 +54,10 @@ pv_parse_id_list <- function(vec, str_val = NULL) {
   out[nzchar(out)]
 }
 
-pv_layout_signature <- function(req, walls = NULL, weights = NULL) {
+pv_layout_signature <- function(req, walls = NULL) {
   if (is.null(walls)) walls <- pv_parse_id_list(req$walls, req$walls_str)
-  if (is.null(weights)) weights <- pv_parse_id_list(req$weights, req$weights_str)
   walls <- sort(walls)
-  weights <- sort(weights)
-  obj <- if (!is.null(req$object) && nzchar(req$object)) req$object else "-"
-  paste(req$start, req$target, obj, paste(walls, collapse = ","), paste(weights, collapse = ","), sep = "|")
+  paste(req$start, req$target, paste(walls, collapse = ","), sep = "|")
 }
 
 pv_build_stats_payload <- function(store) {
@@ -73,7 +74,7 @@ pv_build_stats_payload <- function(store) {
   metric_span <- function(lbl, val) {
     paste0('<span class="runStats-metric">', lbl, ' <b>', val, '</b></span>')
   }
-  path_str <- if (is.null(cur$path) || is.na(cur$path)) "&mdash;" else as.character(cur$path)
+  path_str <- if (!isTRUE(cur$success) || is.null(cur$path) || is.na(cur$path)) "No path" else as.character(cur$path)
   summary_parts <- c(
     paste0('<span class="runStats-name">', pv_html_escape(cur$short), '</span>'),
     metric_span("Nodes", cur$nodes),
@@ -101,10 +102,23 @@ pv_build_stats_payload <- function(store) {
     if (isTRUE(r$success) && !is.na(best_nodes) && r$nodes == best_nodes) classes <- c(classes, "is-best")
     if (!isTRUE(r$success)) classes <- c(classes, "is-failed")
     runs_badge <- if (r$runs > 1L) paste0('<span class="runStats-runs">&times;', r$runs, '</span>') else ""
-    p_str <- if (is.null(r$path) || is.na(r$path)) "&mdash;" else as.character(r$path)
+    p_str <- if (!isTRUE(r$success) || is.null(r$path) || is.na(r$path)) "No path" else as.character(r$path)
+
+    tip_parts <- c(r$label)
+    if (!is.null(r$optimality_note) && nzchar(r$optimality_note)) tip_parts <- c(tip_parts, r$optimality_note)
+    if (!is.null(r$discovered) && !is.null(r$expanded)) {
+      tip_parts <- c(tip_parts, sprintf(
+        "Discovered: %d | Visited: %d | Expanded: %d | Peak frontier: %d | Remaining: %d",
+        r$discovered, r$nodes, r$expanded,
+        if (!is.null(r$peak_frontier)) r$peak_frontier else 0L,
+        if (!is.null(r$frontier_remaining)) r$frontier_remaining else 0L
+      ))
+    }
+    tip_attr <- pv_html_escape(paste(tip_parts, collapse = " — "))
+
     paste0(
-      '<tr class="', paste(classes, collapse = " "), '">',
-      '<td class="runStats-algo" title="', pv_html_escape(r$label), '">', pv_html_escape(r$label), runs_badge, '</td>',
+      '<tr class="', paste(classes, collapse = " "), '" title="', tip_attr, '">',
+      '<td class="runStats-algo">', pv_html_escape(r$label), runs_badge, '</td>',
       '<td>', r$nodes, '</td>',
       '<td>', p_str, '</td>',
       '<td>', pv_fmt_num(r$cost), '</td>',
@@ -116,10 +130,10 @@ pv_build_stats_payload <- function(store) {
   table_html <- paste0(
     '<table class="runStats-table"><thead><tr>',
     '<th>Algorithm</th>',
-    '<th title="Unique nodes visited">Nodes</th>',
+    '<th title="Unique nodes visited (hover row for discovered, expanded, peak frontier)">Nodes</th>',
     '<th title="Steps along the path that was found">Path</th>',
-    '<th title="Weighted path cost (weights + turns), shown when the algorithm tracks one">Cost</th>',
-    '<th title="Algorithm execution time in R, animation excluded">Time</th>',
+    '<th title="Actual traversal cost (turn costs) for weighted algorithms">Cost</th>',
+    '<th title="Pure R solver execution time, animation excluded">Time</th>',
     '</tr></thead><tbody>',
     paste(tr_html, collapse = ""),
     '</tbody></table>'

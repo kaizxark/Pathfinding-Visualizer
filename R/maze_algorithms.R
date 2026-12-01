@@ -2,8 +2,8 @@
 # Pathfinding Visualizer: Procedural Maze & Pattern Generation in R
 # Exact port of clementmihailescu/Pathfinding-Visualizer maze generators
 # (recursiveDivisionMaze.js, otherMaze.js, otherOtherMaze.js,
-#  stairDemonstration.js, and createMazeOne for random walls & weights)
-# with guaranteed start -> (bomb ->) target reachability.
+#  stairDemonstration.js, and createMazeOne for random walls)
+# with guaranteed start -> target reachability.
 # ==============================================================================
 
 r_pick_one <- function(v) {
@@ -27,7 +27,7 @@ r_parse_rc_1based <- function(id, rows, cols) {
   c(r1, c1)
 }
 
-# Ensures every anchor (start, target, optional bomb) is open and connected
+# Ensures every anchor (start, target) is open and connected
 # to anchor_rcs[[1]] through open (!blocked) cells using 0-1 BFS.
 r_ensure_connected_grid <- function(blocked, anchor_rcs) {
   rows <- nrow(blocked)
@@ -109,8 +109,8 @@ r_ensure_connected_grid <- function(blocked, anchor_rcs) {
   blocked
 }
 
-# Exact createMazeOne scatter density (0.25 walls / 0.35 weights)
-# with guaranteed open connectivity between start, target, and optional bomb.
+# Exact createMazeOne scatter density (0.25 walls)
+# with guaranteed open connectivity between start and target.
 r_scatter_solvable_maze <- function(rows, cols, prob, anchor_rcs) {
   if (rows <= 0L || cols <= 0L) return(character(0))
   blocked <- matrix(runif(rows * cols) < prob, nrow = rows, ncol = cols)
@@ -123,11 +123,10 @@ r_scatter_solvable_maze <- function(rows, cols, prob, anchor_rcs) {
   paste0(rc_idx[, 1L] - 1L, "-", rc_idx[, 2L] - 1L)
 }
 
-r_generate_maze <- function(maze_type, rows, cols, start_id, target_id, object_id = NULL) {
+r_generate_maze <- function(maze_type, rows, cols, start_id, target_id) {
   rows <- as.integer(rows)
   cols <- as.integer(cols)
   protected <- c(start_id, target_id)
-  if (!is.null(object_id) && nzchar(object_id)) protected <- c(protected, object_id)
 
   anchor_rcs <- list()
   for (pid in protected) {
@@ -230,11 +229,6 @@ r_generate_maze <- function(maze_type, rows, cols, start_id, target_id, object_i
     animate <- FALSE
     walls_anim <- r_scatter_solvable_maze(rows, cols, 0.25, anchor_rcs)
     walls_anim <- walls_anim[!(walls_anim %in% protected)]
-  } else if (maze_type == "random_weight") {
-    animate <- FALSE
-    cell_type <- "weight"
-    walls_anim <- r_scatter_solvable_maze(rows, cols, 0.35, anchor_rcs)
-    walls_anim <- walls_anim[!(walls_anim %in% protected)]
   } else if (maze_type == "stair") {
     x <- rows - 1L
     y <- 0L
@@ -257,7 +251,7 @@ r_generate_maze <- function(maze_type, rows, cols, start_id, target_id, object_i
 
   # Safety net for wall-based animated patterns if anchors sit on walls/borders
   if (cell_type == "wall" && length(walls_anim) > 0L && length(anchor_rcs) > 1L &&
-      !(maze_type %in% c("random_wall", "random_weight"))) {
+      !(maze_type %in% c("random_wall"))) {
     blocked <- matrix(FALSE, nrow = rows, ncol = cols)
     for (id in walls_anim) {
       rc <- r_parse_rc_1based(id, rows, cols)

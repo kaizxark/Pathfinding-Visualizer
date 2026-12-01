@@ -270,13 +270,6 @@ pv_build_css <- function(assets) {
       background-image: url(\"", assets$spaceship, "\") !important;
     }
 
-    .visitedObjectNode {
-      background-image: url(\"", assets$diamond, "\");
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-      animation: visitedStartNodeBlueAnimation 2.0s ease-out 0s 1 alternate forwards running;
-    }
     .visitedTargetNodeBlue {
       background-image: url(\"", assets$circle, "\");
       background-position: center;
@@ -594,8 +587,8 @@ pv_build_css <- function(assets) {
       margin-right: 5px;
     }
     #board td {
-      width: 25px;
-      height: 25px;
+      width: var(--pv-cell-w, 25px);
+      height: var(--pv-cell-h, 25px);
     }
 
     /* Cell States & Keyframe Animations */
@@ -603,24 +596,8 @@ pv_build_css <- function(assets) {
       border: 1px solid rgb(175, 216, 248);
       background-color: rgba(0, 190, 218, 0.75);
     }
-    .instantvisited.weight {
-      border: 1px solid rgb(175, 216, 248);
-      background-color: rgba(0, 190, 218, 0.75);
-      background-image: url(\"", assets$weight, "\");
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-    }
     .visited {
       border: 1px solid rgb(175, 216, 248);
-      animation: visitedAnimation 1.5s ease-out 0s 1 alternate forwards running;
-    }
-    .visited.weight {
-      border: 1px solid rgb(175, 216, 248);
-      background-image: url(\"", assets$weight, "\");
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
       animation: visitedAnimation 1.5s ease-out 0s 1 alternate forwards running;
     }
     @keyframes visitedAnimation {
@@ -639,88 +616,15 @@ pv_build_css <- function(assets) {
       100% { transform: scale(1.0); background-color: rgb(12, 53, 71); }
     }
 
-    .instantvisitedobject {
-      border: 1px solid rgb(175, 216, 248);
-      background-color: rgba(178, 67, 255, 0.75);
-    }
-    .instantvisitedobject.weight {
-      border: 1px solid rgb(175, 216, 248);
-      background-color: rgba(178, 67, 255, 0.75);
-      background-image: url(\"", assets$weight, "\");
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-    }
-    .visitedobject {
-      border: 1px solid rgb(175, 216, 248);
-      animation: visitedObjectAnimation 1.5s ease-out 0s 1 alternate forwards running;
-    }
-    .visitedobject.weight {
-      border: 1px solid rgb(175, 216, 248);
-      background-image: url(\"", assets$weight, "\");
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-      animation: visitedObjectAnimation 1.5s ease-out 0s 1 alternate forwards running;
-    }
-    @keyframes visitedObjectAnimation {
-      0% { transform: scale(.3); background-color: rgba(41, 4, 24, 0.75); border-radius: 100%; }
-      50% { background-color: rgba(97, 0, 20, 0.75); }
-      75% { transform: scale(1.2); background-color: rgba(216, 5, 141, 0.75); }
-      100% { transform: scale(1.0); background-color: rgba(178, 67, 255, 0.75); }
-    }
 
     .unvisited {
       border: 1px solid rgb(175, 216, 248);
       background-color: white;
     }
-    .borderlessWeight {
-      background-image: url(\"", assets$weight, "\");
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-      animation: unvisitedWeightAnimation 0.3s ease-out 0s 1 alternate forwards running;
-    }
-    .unvisited.weight {
-      background-image: url(\"", assets$weight, "\");
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-      animation: unvisitedWeightAnimation 0.3s ease-out 0s 1 alternate forwards running;
-    }
-    @keyframes unvisitedWeightAnimation {
-      0% { transform: scale(.3); }
-      50% { transform: scale(1.2); }
-      100% { transform: scale(1.0); }
-    }
 
     .current {
       border: 1px solid rgb(175, 216, 248);
       background-color: rgb(255, 254, 106);
-    }
-    .object {
-      background-image: url(\"", assets$diamond, "\");
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-      animation: specialNodes 2.0s ease-out 0s 1 alternate forwards running;
-    }
-    .instantobjectTransparent {
-      opacity: 0.5;
-      background-image: url(\"", assets$diamond, "\");
-      background-color: rgb(255, 254, 106);
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-    }
-    .objectTransparent {
-      opacity: 0.5;
-      background-image: url(\"", assets$diamond, "\");
-      background-color: rgb(255, 254, 106);
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-      animation: specialNodes 2.0s ease-out 0s 1 alternate forwards running;
     }
     .target {
       background-image: url(\"", assets$circle, "\");
@@ -738,23 +642,8 @@ pv_build_css <- function(assets) {
     .instantshortest-path {
       background-color: rgb(255, 254, 106);
     }
-    .instantshortest-path.weight {
-      background-color: rgb(255, 254, 106);
-      background-image: url(\"", assets$weight, "\");
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
-    }
     .shortest-path {
       background-color: rgb(255, 254, 106);
-      animation: triangletwo 1.5s linear 0s 1 alternate forwards running;
-    }
-    .shortest-path.weight {
-      background-color: rgb(255, 254, 106);
-      background-image: url(\"", assets$weight, "\");
-      background-position: center;
-      background-repeat: no-repeat;
-      background-size: contain;
       animation: triangletwo 1.5s linear 0s 1 alternate forwards running;
     }
     @keyframes triangletwo {
@@ -762,6 +651,7 @@ pv_build_css <- function(assets) {
       50% { transform: scale(1.2); background-color: rgb(255, 254, 106); }
       100% { transform: scale(1.0); background-color: rgb(255, 254, 106); }
     }
+
     .shortest-path-unweighted {
       background: url(\"", assets$spaceship, "\");
       background-color: rgb(255, 254, 106);
