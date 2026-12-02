@@ -166,7 +166,10 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
   all_idx <- seq_len(n_cells)
   all_r <- (all_idx - 1L) %/% cols
   all_c <- (all_idx - 1L) %% cols
-  all_ids <- paste0(all_r, "-", all_c)
+  fmt_ids <- function(idxs) {
+    if (length(idxs) == 0L) return(character(0))
+    paste0(all_r[idxs], "-", all_c[idxs])
+  }
 
   wall_mask <- logical(n_cells)
   w_idx <- ids_to_idx_vec(walls)
@@ -325,37 +328,75 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
     dr_vec <- c(-1L, 1L, 0L, 0L)
     dc_vec <- c(0L, 0L, -1L, 1L)
     target_st <- NA_integer_
+    h_st <- if (use_h) rep(h_to_target, each = 4L) else numeric(0)
 
     while (open_len > 0L) {
-      active <- open_vec[seq_len(open_len)]
+      u_st <- open_vec[1L]
       if (use_h) {
-        f_vals <- f_st[active]
-        min_f <- min(f_vals)
-        if (!is.finite(min_f)) break
-        tied <- which(f_vals == min_f)
-        best_slot <- if (length(tied) == 1L) {
-          tied
-        } else {
-          cells_t <- ((active[tied] - 1L) %/% 4L) + 1L
-          h_vals <- h_to_target[cells_t]
-          min_h <- min(h_vals)
-          h_tied <- tied[h_vals == min_h]
-          if (length(h_tied) == 1L) h_tied else h_tied[which.min(active[h_tied])]
-        }
+        if (!is.finite(f_st[u_st])) break
       } else {
-        d_vals <- dist_st[active]
-        min_d <- min(d_vals)
-        if (!is.finite(min_d)) break
-        tied <- which(d_vals == min_d)
-        best_slot <- if (length(tied) == 1L) tied else tied[which.min(active[tied])]
+        if (!is.finite(dist_st[u_st])) break
       }
-
-      u_st <- active[best_slot]
-      last_u <- open_vec[open_len]
-      open_vec[best_slot] <- last_u
-      open_pos[last_u] <- best_slot
       open_pos[u_st] <- 0L
-      open_len <- open_len - 1L
+      if (open_len > 1L) {
+        h_node <- open_vec[open_len]
+        open_len <- open_len - 1L
+        hp <- 1L
+        if (use_h) {
+          h_f <- f_st[h_node]
+          h_h <- h_st[h_node]
+          repeat {
+            hl <- hp * 2L
+            if (hl > open_len) break
+            hb <- hl
+            hbn <- open_vec[hl]
+            hbf <- f_st[hbn]; hbh <- h_st[hbn]
+            hr <- hl + 1L
+            if (hr <= open_len) {
+              hrn <- open_vec[hr]
+              hrf <- f_st[hrn]; hrh <- h_st[hrn]
+              if (hrf < hbf || (hrf == hbf && (hrh < hbh || (hrh == hbh && hrn < hbn)))) {
+                hb <- hr; hbn <- hrn; hbf <- hrf; hbh <- hrh
+              }
+            }
+            if (hbf < h_f || (hbf == h_f && (hbh < h_h || (hbh == h_h && hbn < h_node)))) {
+              open_vec[hp] <- hbn
+              open_pos[hbn] <- hp
+              hp <- hb
+            } else {
+              break
+            }
+          }
+        } else {
+          h_d <- dist_st[h_node]
+          repeat {
+            hl <- hp * 2L
+            if (hl > open_len) break
+            hb <- hl
+            hbn <- open_vec[hl]
+            hbd <- dist_st[hbn]
+            hr <- hl + 1L
+            if (hr <= open_len) {
+              hrn <- open_vec[hr]
+              hrd <- dist_st[hrn]
+              if (hrd < hbd || (hrd == hbd && hrn < hbn)) {
+                hb <- hr; hbn <- hrn; hbd <- hrd
+              }
+            }
+            if (hbd < h_d || (hbd == h_d && hbn < h_node)) {
+              open_vec[hp] <- hbn
+              open_pos[hbn] <- hp
+              hp <- hb
+            } else {
+              break
+            }
+          }
+        }
+        open_vec[hp] <- h_node
+        open_pos[h_node] <- hp
+      } else {
+        open_len <- 0L
+      }
 
       closed_st[u_st] <- TRUE
       expanded_count <- expanded_count + 1L
@@ -396,11 +437,41 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
                   cell_discovered[nbr] <- TRUE
                   discovered_count <- discovered_count + 1L
                 }
-                if (open_pos[nst] == 0L) {
+                hp <- open_pos[nst]
+                if (hp == 0L) {
                   open_len <- open_len + 1L
-                  open_vec[open_len] <- nst
-                  open_pos[nst] <- open_len
+                  hp <- open_len
                 }
+                if (use_h) {
+                  nf <- f_st[nst]; nh <- h_st[nst]
+                  while (hp > 1L) {
+                    hpar <- hp %/% 2L
+                    hpn <- open_vec[hpar]
+                    hpf <- f_st[hpn]; hph <- h_st[hpn]
+                    if (nf < hpf || (nf == hpf && (nh < hph || (nh == hph && nst < hpn)))) {
+                      open_vec[hp] <- hpn
+                      open_pos[hpn] <- hp
+                      hp <- hpar
+                    } else {
+                      break
+                    }
+                  }
+                } else {
+                  while (hp > 1L) {
+                    hpar <- hp %/% 2L
+                    hpn <- open_vec[hpar]
+                    hpd <- dist_st[hpn]
+                    if (cand < hpd || (cand == hpd && nst < hpn)) {
+                      open_vec[hp] <- hpn
+                      open_pos[hpn] <- hp
+                      hp <- hpar
+                    } else {
+                      break
+                    }
+                  }
+                }
+                open_vec[hp] <- nst
+                open_pos[nst] <- hp
               }
             }
           }
@@ -447,24 +518,47 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
     dc_vec <- c(0L, 0L, -1L, 1L)
 
     while (len1 > 0L && len2 > 0L) {
-      a1 <- open1[seq_len(len1)]
-      d1_vals <- dist_vec[a1]
-      min_d1 <- min(d1_vals)
-      t1 <- which(d1_vals == min_d1)
-      s1 <- if (length(t1) == 1L) t1 else t1[which.min(a1[t1])]
-      c1 <- a1[s1]
+      c1 <- open1[1L]
+      c2 <- open2[1L]
+      if (!is.finite(dist_vec[c1]) || !is.finite(other_dist[c2])) break
 
-      a2 <- open2[seq_len(len2)]
-      d2_vals <- other_dist[a2]
-      min_d2 <- min(d2_vals)
-      t2 <- which(d2_vals == min_d2)
-      s2 <- if (length(t2) == 1L) t2 else t2[which.min(a2[t2])]
-      c2 <- a2[s2]
+      pos1[c1] <- 0L
+      if (len1 > 1L) {
+        h_node <- open1[len1]; len1 <- len1 - 1L; h_key <- dist_vec[h_node]; hp <- 1L
+        repeat {
+          hl <- hp * 2L; if (hl > len1) break
+          hb <- hl; hbn <- open1[hl]; hbk <- dist_vec[hbn]; hr <- hl + 1L
+          if (hr <= len1) {
+            hrn <- open1[hr]; hrk <- dist_vec[hrn]
+            if (hrk < hbk || (hrk == hbk && hrn < hbn)) { hb <- hr; hbn <- hrn; hbk <- hrk }
+          }
+          if (hbk < h_key || (hbk == h_key && hbn < h_node)) {
+            open1[hp] <- hbn; pos1[hbn] <- hp; hp <- hb
+          } else break
+        }
+        open1[hp] <- h_node; pos1[h_node] <- hp
+      } else {
+        len1 <- 0L
+      }
 
-      if (!is.finite(min_d1) || !is.finite(min_d2)) break
-
-      last1 <- open1[len1]; open1[s1] <- last1; pos1[last1] <- s1; pos1[c1] <- 0L; len1 <- len1 - 1L
-      last2 <- open2[len2]; open2[s2] <- last2; pos2[last2] <- s2; pos2[c2] <- 0L; len2 <- len2 - 1L
+      pos2[c2] <- 0L
+      if (len2 > 1L) {
+        h_node <- open2[len2]; len2 <- len2 - 1L; h_key <- other_dist[h_node]; hp <- 1L
+        repeat {
+          hl <- hp * 2L; if (hl > len2) break
+          hb <- hl; hbn <- open2[hl]; hbk <- other_dist[hbn]; hr <- hl + 1L
+          if (hr <= len2) {
+            hrn <- open2[hr]; hrk <- other_dist[hrn]
+            if (hrk < hbk || (hrk == hbk && hrn < hbn)) { hb <- hr; hbn <- hrn; hbk <- hrk }
+          }
+          if (hbk < h_key || (hbk == h_key && hbn < h_node)) {
+            open2[hp] <- hbn; pos2[hbn] <- hp; hp <- hb
+          } else break
+        }
+        open2[hp] <- h_node; pos2[h_node] <- hp
+      } else {
+        len2 <- 0L
+      }
 
       closed_one[c1] <- TRUE
       closed_two[c2] <- TRUE
@@ -507,11 +601,15 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
                 discovered_mask[nbr] <- TRUE
                 discovered_count <- discovered_count + 1L
               }
-              if (pos1[nbr] == 0L) {
-                len1 <- len1 + 1L
-                open1[len1] <- nbr
-                pos1[nbr] <- len1
+              hp1 <- pos1[nbr]
+              if (hp1 == 0L) { len1 <- len1 + 1L; hp1 <- len1 }
+              while (hp1 > 1L) {
+                hpar <- hp1 %/% 2L; hpn <- open1[hpar]; hpk <- dist_vec[hpn]
+                if (cand < hpk || (cand == hpk && nbr < hpn)) {
+                  open1[hp1] <- hpn; pos1[hpn] <- hp1; hp1 <- hpar
+                } else break
               }
+              open1[hp1] <- nbr; pos1[nbr] <- hp1
             }
           }
         }
@@ -533,11 +631,15 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
                 discovered_mask[nbr] <- TRUE
                 discovered_count <- discovered_count + 1L
               }
-              if (pos2[nbr] == 0L) {
-                len2 <- len2 + 1L
-                open2[len2] <- nbr
-                pos2[nbr] <- len2
+              hp2 <- pos2[nbr]
+              if (hp2 == 0L) { len2 <- len2 + 1L; hp2 <- len2 }
+              while (hp2 > 1L) {
+                hpar <- hp2 %/% 2L; hpn <- open2[hpar]; hpk <- other_dist[hpn]
+                if (cand < hpk || (cand == hpk && nbr < hpn)) {
+                  open2[hp2] <- hpn; pos2[hpn] <- hp2; hp2 <- hpar
+                } else break
               }
+              open2[hp2] <- nbr; pos2[nbr] <- hp2
             }
           }
         }
@@ -579,19 +681,43 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
     dc_vec <- c(0L, 0L, -1L, 1L)
 
     while (open_len > 0L) {
-      active <- open_vec[seq_len(open_len)]
-      d_vals <- dist_vec[active]
-      min_d <- min(d_vals)
-      if (!is.finite(min_d)) break
-      tied <- which(d_vals == min_d)
-      best_slot <- if (length(tied) == 1L) tied else tied[which.min(active[tied])]
-      curr <- active[best_slot]
-
-      last_u <- open_vec[open_len]
-      open_vec[best_slot] <- last_u
-      open_pos[last_u] <- best_slot
+      curr <- open_vec[1L]
+      if (!is.finite(dist_vec[curr])) break
       open_pos[curr] <- 0L
-      open_len <- open_len - 1L
+      if (open_len > 1L) {
+        h_node <- open_vec[open_len]
+        open_len <- open_len - 1L
+        h_key <- dist_vec[h_node]
+        hp <- 1L
+        repeat {
+          hl <- hp * 2L
+          if (hl > open_len) break
+          hb <- hl
+          hbn <- open_vec[hl]
+          hbk <- dist_vec[hbn]
+          hr <- hl + 1L
+          if (hr <= open_len) {
+            hrn <- open_vec[hr]
+            hrk <- dist_vec[hrn]
+            if (hrk < hbk || (hrk == hbk && hrn < hbn)) {
+              hb <- hr
+              hbn <- hrn
+              hbk <- hrk
+            }
+          }
+          if (hbk < h_key || (hbk == h_key && hbn < h_node)) {
+            open_vec[hp] <- hbn
+            open_pos[hbn] <- hp
+            hp <- hb
+          } else {
+            break
+          }
+        }
+        open_vec[hp] <- h_node
+        open_pos[h_node] <- hp
+      } else {
+        open_len <- 0L
+      }
 
       closed_mask[curr] <- TRUE
       expanded_count <- expanded_count + 1L
@@ -633,11 +759,25 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
                 discovered_mask[nbr] <- TRUE
                 discovered_count <- discovered_count + 1L
               }
-              if (open_pos[nbr] == 0L) {
+              hp <- open_pos[nbr]
+              if (hp == 0L) {
                 open_len <- open_len + 1L
-                open_vec[open_len] <- nbr
-                open_pos[nbr] <- open_len
+                hp <- open_len
               }
+              while (hp > 1L) {
+                hpar <- hp %/% 2L
+                hpn <- open_vec[hpar]
+                hpk <- dist_vec[hpn]
+                if (cand < hpk || (cand == hpk && nbr < hpn)) {
+                  open_vec[hp] <- hpn
+                  open_pos[hpn] <- hp
+                  hp <- hpar
+                } else {
+                  break
+                }
+              }
+              open_vec[hp] <- nbr
+              open_pos[nbr] <- hp
             }
           }
         }
@@ -647,7 +787,7 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
     frontier_remaining <- open_len
   }
 
-  visited_order <- if (v_len > 0L) all_ids[visited_idx[seq_len(v_len)]] else character(0)
+  visited_order <- if (v_len > 0L) fmt_ids(visited_idx[seq_len(v_len)]) else character(0)
 
   # Reconstruct path cells when needed
   if (target_reached && length(path_cells) == 0L) {
@@ -717,9 +857,9 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
   actual_cost <- NULL
 
   if (target_reached && length(path_cells) > 0L) {
-    shortest_path <- all_ids[path_cells]
+    shortest_path <- fmt_ids(path_cells)
     if (length(path_cells) > 2L) {
-      path_ids <- all_ids[path_cells[2:(length(path_cells) - 1L)]]
+      path_ids <- fmt_ids(path_cells[2:(length(path_cells) - 1L)])
     }
     pm <- r_path_step_dirs_and_cost(path_cells, all_r, all_c,
                                     init_dir = init_dir, weighted = !is_unweighted)
@@ -741,11 +881,11 @@ r_pathfind <- function(algorithm, heuristic = "manhattanDistance",
     path_ids = path_ids,
     path_dirs = path_dirs,
     target_dir = target_dir,
-    middle_node = if (!is.na(middle_idx)) all_ids[middle_idx] else "",
+    middle_node = if (!is.na(middle_idx)) fmt_ids(middle_idx) else "",
     cost = cost_val,
     actual_cost = actual_cost,
     nodes_discovered = as.integer(discovered_count),
-    nodes_visited_count = length(unique(visited_order)),
+    nodes_visited_count = if (v_len > 0L) length(unique(visited_idx[seq_len(v_len)])) else 0L,
     nodes_expanded = as.integer(expanded_count),
     frontier_remaining = as.integer(frontier_remaining),
     peak_frontier = as.integer(peak_frontier),

@@ -13,6 +13,7 @@ pv_build_client_script <- function() {
     this.start = null;
     this.target = null;
     this.nodes = {};
+    this.nodeEls = {};
     this.mouseDown = false;
     this.dragSpecial = null;
     this.keyDown = false;
@@ -22,6 +23,7 @@ pv_build_client_script <- function() {
     this.buttonsOn = true;
     this.speed = 'fast';
     this.animTimer = null;
+    this.animRaf = null;
     this.redoPending = false;
     this.redoQueued = false;
     this.redoRaf = null;
@@ -31,8 +33,8 @@ pv_build_client_script <- function() {
   var board = new BoardClient();
 
   function setNodeClass(id, cls) {
-    var el = document.getElementById(id);
-    if (el) el.className = cls;
+    var el = board.nodeEls[id] || document.getElementById(id);
+    if (el && el.className !== cls) el.className = cls;
   }
 
   function invalidateStats() {
@@ -56,6 +58,10 @@ pv_build_client_script <- function() {
     if (board.animTimer) {
       clearTimeout(board.animTimer);
       board.animTimer = null;
+    }
+    if (board.animRaf) {
+      cancelAnimationFrame(board.animRaf);
+      board.animRaf = null;
     }
   }
 
@@ -92,6 +98,7 @@ pv_build_client_script <- function() {
   BoardClient.prototype.createGrid = function() {
     this.computeDimensions();
     this.nodes = {};
+    this.nodeEls = {};
     this.algoDone = false;
 
     var startRow = Math.floor(this.height / 2);
@@ -124,42 +131,52 @@ pv_build_client_script <- function() {
 
   BoardClient.prototype.attachGridListeners = function() {
     var self = this;
-    Object.keys(this.nodes).forEach(function(id) {
-      var el = document.getElementById(id);
-      var node = self.nodes[id];
-      if (!el) return;
+    var table = document.getElementById('board');
+    if (!table) return;
 
-      el.onmousedown = function(e) {
-        e.preventDefault();
-        if (!self.buttonsOn) return;
-        self.mouseDown = true;
-        if (node.status === 'start' || node.status === 'target') {
-          self.dragSpecial = {
-            kind: node.status,
-            currentId: id,
-            underStatus: 'unvisited'
-          };
-        } else {
-          self.dragSpecial = null;
-          self.changeNormalNode(node);
-        }
-      };
+    var tds = table.getElementsByTagName('td');
+    for (var i = 0; i < tds.length; i++) {
+      self.nodeEls[tds[i].id] = tds[i];
+    }
 
-      el.onmouseup = function() {
-        if (!self.buttonsOn) return;
-        self.mouseDown = false;
+    table.onmousedown = function(e) {
+      var td = e.target;
+      if (!td || td.tagName !== 'TD') return;
+      var node = self.nodes[td.id];
+      if (!node) return;
+      e.preventDefault();
+      if (!self.buttonsOn) return;
+      self.mouseDown = true;
+      if (node.status === 'start' || node.status === 'target') {
+        self.dragSpecial = {
+          kind: node.status,
+          currentId: td.id,
+          underStatus: 'unvisited'
+        };
+      } else {
         self.dragSpecial = null;
-      };
+        self.changeNormalNode(node);
+      }
+    };
 
-      el.onmouseenter = function() {
-        if (!self.buttonsOn || !self.mouseDown) return;
-        if (self.dragSpecial) {
-          self.moveSpecialNode(node);
-        } else {
-          self.changeNormalNode(node);
-        }
-      };
-    });
+    table.onmouseup = function() {
+      if (!self.buttonsOn) return;
+      self.mouseDown = false;
+      self.dragSpecial = null;
+    };
+
+    table.onmouseover = function(e) {
+      if (!self.buttonsOn || !self.mouseDown) return;
+      var td = e.target;
+      if (!td || td.tagName !== 'TD') return;
+      var node = self.nodes[td.id];
+      if (!node) return;
+      if (self.dragSpecial) {
+        self.moveSpecialNode(node);
+      } else {
+        self.changeNormalNode(node);
+      }
+    };
   };
 
   BoardClient.prototype.moveSpecialNode = function(targetNode) {
@@ -194,7 +211,7 @@ pv_build_client_script <- function() {
 
   BoardClient.prototype.changeNormalNode = function(currentNode) {
     invalidateStats();
-    var el = document.getElementById(currentNode.id);
+    var el = this.nodeEls[currentNode.id] || document.getElementById(currentNode.id);
     var relevant = ['start', 'target'];
     if (!this.keyDown) {
       if (relevant.indexOf(currentNode.status) === -1) {
@@ -387,7 +404,9 @@ pv_build_client_script <- function() {
         doneCb();
         return;
       }
-      var stepDelay = 40;
+      var isFast = board.speed === 'fast';
+      var stepDelay = isFast ? 16 : 40;
+      var pathBatch = isFast ? Math.max(1, Math.ceil(list.length / 45)) : 1;
       var idx = 0;
       function stepPath() {
         if (idx === 0) setNodeClass(board.start, 'startTransparent');
@@ -398,24 +417,36 @@ pv_build_client_script <- function() {
           }
         }
         if (idx < list.length) {
-          var cur = list[idx];
-          if (cur.id !== board.start && cur.id !== board.target) {
-            setNodeClass(cur.id, dirClass(cur.dir, searchType, false));
+          var endIdx = Math.min(idx + pathBatch, list.length);
+          for (var p = idx; p < endIdx; p++) {
+            var cur = list[p];
+            if (cur.id !== board.start && cur.id !== board.target) {
+              var cls = (p === endIdx - 1) ? dirClass(cur.dir, searchType, false) : 'shortest-path';
+              setNodeClass(cur.id, cls);
+            }
           }
-          idx++;
-          board.animTimer = setTimeout(stepPath, stepDelay);
+          idx = endIdx;
+          if (isFast) {
+            board.animRaf = requestAnimationFrame(stepPath);
+          } else {
+            board.animTimer = setTimeout(stepPath, stepDelay);
+          }
         } else {
           setNodeClass(board.target, dirClass(targetDir, searchType, false));
           doneCb();
         }
       }
-      board.animTimer = setTimeout(stepPath, stepDelay);
+      if (isFast) {
+        board.animRaf = requestAnimationFrame(stepPath);
+      } else {
+        board.animTimer = setTimeout(stepPath, stepDelay);
+      }
     }
 
     function paintVisitedSlice(v, startIdx, endIdx) {
       for (var j = startIdx; j < endIdx; j++) {
         if (j === 0) {
-          var sEl = document.getElementById(board.start);
+          var sEl = board.nodeEls[board.start] || document.getElementById(board.start);
           if (!sEl || sEl.className !== 'visitedStartNodePurple') {
             setNodeClass(board.start, 'visitedStartNodeBlue');
           }
@@ -424,13 +455,13 @@ pv_build_client_script <- function() {
         var prevIdx = j - 1;
         if (prevIdx >= 0) {
           var prevId = v[prevIdx];
-          var prevEl = document.getElementById(prevId);
+          var prevEl = board.nodeEls[prevId] || document.getElementById(prevId);
           if (prevEl && relevant.indexOf(prevEl.className) === -1) {
             prevEl.className = 'visited';
           }
         }
         var curId = v[j];
-        var curEl = document.getElementById(curId);
+        var curEl = board.nodeEls[curId] || document.getElementById(curId);
         var isLast = (j === endIdx - 1) && !(isBidir && j === v.length - 1);
         if (curEl && relevant.indexOf(curEl.className) === -1) {
           curEl.className = isLast ? 'current' : 'visited';
@@ -445,21 +476,32 @@ pv_build_client_script <- function() {
         return;
       }
       var i = 0;
+      var isFast = board.speed === 'fast';
+      var batch = isFast ? Math.max(4, Math.ceil(v.length / 70)) : 1;
       function step() {
         if (i >= v.length) {
           var tailId = v[v.length - 1];
-          var tailEl = document.getElementById(tailId);
+          var tailEl = board.nodeEls[tailId] || document.getElementById(tailId);
           if (tailEl && relevant.indexOf(tailEl.className) === -1 && tailEl.className === 'current') {
             tailEl.className = 'visited';
           }
           onComplete();
           return;
         }
-        paintVisitedSlice(v, i, i + 1);
-        i++;
+        var nextI = Math.min(i + batch, v.length);
+        paintVisitedSlice(v, i, nextI);
+        i = nextI;
+        if (isFast) {
+          board.animRaf = requestAnimationFrame(step);
+        } else {
+          board.animTimer = setTimeout(step, speedMs);
+        }
+      }
+      if (isFast) {
+        board.animRaf = requestAnimationFrame(step);
+      } else {
         board.animTimer = setTimeout(step, speedMs);
       }
-      board.animTimer = setTimeout(step, speedMs);
     }
 
     runVisited(vis, function() {
@@ -468,7 +510,7 @@ pv_build_client_script <- function() {
         board.setButtonsEnabled(true);
         return;
       }
-      var tEl = document.getElementById(board.target);
+      var tEl = board.nodeEls[board.target] || document.getElementById(board.target);
       if (!tEl || tEl.className !== 'visitedTargetNodeBlue') {
         setNodeClass(board.target, 'visitedTargetNodeBlue');
       }
@@ -524,18 +566,31 @@ pv_build_client_script <- function() {
     }
 
     board.setButtonsEnabled(false);
-    var delay = board.speed === 'fast' ? 5 : (board.speed === 'average' ? 25 : 75);
+    var isFast = board.speed === 'fast';
+    var delay = isFast ? 5 : (board.speed === 'average' ? 25 : 75);
+    var batch = isFast ? Math.max(3, Math.ceil(cells.length / 55)) : 1;
     var idx = 0;
     function stepMaze() {
       if (idx >= cells.length) {
         board.setButtonsEnabled(true);
         return;
       }
-      place(cells[idx]);
-      idx++;
+      var nextIdx = Math.min(idx + batch, cells.length);
+      for (var k = idx; k < nextIdx; k++) {
+        place(cells[k]);
+      }
+      idx = nextIdx;
+      if (isFast) {
+        board.animRaf = requestAnimationFrame(stepMaze);
+      } else {
+        board.animTimer = setTimeout(stepMaze, delay);
+      }
+    }
+    if (isFast) {
+      board.animRaf = requestAnimationFrame(stepMaze);
+    } else {
       board.animTimer = setTimeout(stepMaze, delay);
     }
-    board.animTimer = setTimeout(stepMaze, delay);
   }
 
   function updateRunStatsDOM(data) {
